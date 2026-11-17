@@ -94,12 +94,23 @@ void main() {
     await tester.pumpWidget(KapibrewApp(controller: ctrl, skipSplash: true));
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('LoopClip'), findsOneWidget);
+    expect(find.text('Clip 1/3'), findsOneWidget);
     expect(find.text('@KapiReel'), findsOneWidget);
     expect(find.textContaining('I want my attention back'), findsNothing);
 
+    await tester.pump(const Duration(milliseconds: 1800));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Clip 2/3'), findsOneWidget);
+    expect(find.text('@NightBoba'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 1800));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Clip 3/3'), findsOneWidget);
+    expect(find.text('@ScrollTrap'), findsOneWidget);
+
     await tester.tap(find.text('LoopClip'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 450));
+    await tester.pump(const Duration(milliseconds: 460));
     expect(find.text('LoopClip'), findsNothing);
 
     await tester.tapAt(const Offset(200, 300));
