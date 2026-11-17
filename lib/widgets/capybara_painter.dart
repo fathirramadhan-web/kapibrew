@@ -4,11 +4,14 @@ import '../core/theme.dart';
 
 enum CapybaraPose {
   idle,
+  walk,
   wave,
   brew,
   celebrate,
   sheepish,
   sweep,
+  sip,
+  stretch,
   sleepy,
   write,
 }
@@ -66,6 +69,7 @@ class CapybaraCharacter extends StatefulWidget {
   final CapybaraPose pose;
   final double size;
   final bool animate;
+  final bool facingLeft;
   final Color? nightTint;
 
   const CapybaraCharacter({
@@ -74,6 +78,7 @@ class CapybaraCharacter extends StatefulWidget {
     this.pose = CapybaraPose.idle,
     this.size = 120,
     this.animate = true,
+    this.facingLeft = false,
     this.nightTint,
   });
 
@@ -90,7 +95,9 @@ class _CapybaraCharacterState extends State<CapybaraCharacter>
     super.initState();
     _ctrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2400),
+      duration: Duration(
+        milliseconds: widget.pose == CapybaraPose.walk ? 750 : 2200,
+      ),
     );
     if (widget.animate) {
       _ctrl.repeat();
@@ -100,6 +107,13 @@ class _CapybaraCharacterState extends State<CapybaraCharacter>
   @override
   void didUpdateWidget(covariant CapybaraCharacter oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final desiredMs = widget.pose == CapybaraPose.walk ? 750 : 2200;
+    if (_ctrl.duration?.inMilliseconds != desiredMs) {
+      _ctrl.duration = Duration(milliseconds: desiredMs);
+      if (widget.animate) {
+        _ctrl.repeat();
+      }
+    }
     if (widget.animate && !_ctrl.isAnimating) {
       _ctrl.repeat();
     } else if (!widget.animate && _ctrl.isAnimating) {
@@ -124,6 +138,7 @@ class _CapybaraCharacterState extends State<CapybaraCharacter>
             skinId: widget.skinId,
             pose: widget.pose,
             t: _ctrl.value,
+            facingLeft: widget.facingLeft,
             nightTint: widget.nightTint,
           ),
         );
@@ -136,12 +151,14 @@ class _CapybaraPainter extends CustomPainter {
   final String skinId;
   final CapybaraPose pose;
   final double t;
+  final bool facingLeft;
   final Color? nightTint;
 
   const _CapybaraPainter({
     required this.skinId,
     required this.pose,
     required this.t,
+    required this.facingLeft,
     this.nightTint,
   });
 
@@ -150,6 +167,11 @@ class _CapybaraPainter extends CustomPainter {
     final s = size.width / 120.0;
     canvas.save();
     canvas.scale(s, s);
+
+    if (facingLeft) {
+      canvas.translate(120, 0);
+      canvas.scale(-1, 1);
+    }
 
     final pal = _paletteForSkin(skinId);
     final outline = Paint()
@@ -170,41 +192,69 @@ class _CapybaraPainter extends CustomPainter {
     final earPaint = Paint()..color = applyTint(pal.earInner);
     final cheekPaint = Paint()..color = applyTint(const Color(0xFFF39395));
 
-    final bob = math.sin(t * math.pi * 2) * (pose == CapybaraPose.brew ? 2.5 : 1.6);
-    final tilt = pose == CapybaraPose.sweep ? math.sin(t * math.pi * 2) * 0.06 : 0.0;
+    final isWalking = pose == CapybaraPose.walk;
+    final bob = isWalking
+        ? math.sin(t * math.pi * 4).abs() * -3.5
+        : (pose == CapybaraPose.stretch
+            ? math.sin(t * math.pi * 2) * -3.0
+            : math.sin(t * math.pi * 2) * (pose == CapybaraPose.brew ? 2.5 : 1.5));
+    final tilt = pose == CapybaraPose.sweep
+        ? math.sin(t * math.pi * 2) * 0.06
+        : (isWalking ? math.sin(t * math.pi * 2) * 0.04 : 0.0);
+
+    final shadowPaint = Paint()..color = const Color(0x284A3428);
+    final shadowW = isWalking ? 60 - math.sin(t * math.pi * 4).abs() * 6 : 64.0;
+    canvas.drawOval(
+      Rect.fromCenter(center: const Offset(60, 109), width: shadowW, height: 10),
+      shadowPaint,
+    );
 
     canvas.save();
     canvas.translate(60, 74 + bob);
     canvas.rotate(tilt);
     canvas.translate(-60, -74);
 
-    if (pose == CapybaraPose.celebrate) {
+    if (pose == CapybaraPose.celebrate || pose == CapybaraPose.stretch) {
       _drawSparkles(canvas, t);
     }
 
-    final shadowPaint = Paint()..color = const Color(0x284A3428);
-    canvas.drawOval(const Rect.fromLTWH(28, 104, 64, 10), shadowPaint);
+    final leftFootOffset = isWalking ? math.sin(t * math.pi * 2) * 5.0 : 0.0;
+    final rightFootOffset = isWalking ? -math.sin(t * math.pi * 2) * 5.0 : 0.0;
+    final leftFootX = 35.0 + (isWalking ? math.cos(t * math.pi * 2) * 3.0 : 0.0);
+    final rightFootX = 69.0 + (isWalking ? -math.cos(t * math.pi * 2) * 3.0 : 0.0);
+
+    canvas.drawOval(
+      Rect.fromLTWH(leftFootX, 98 + leftFootOffset.clamp(-5.0, 2.0), 16, 10),
+      furPaint,
+    );
+    canvas.drawOval(
+      Rect.fromLTWH(leftFootX, 98 + leftFootOffset.clamp(-5.0, 2.0), 16, 10),
+      outline,
+    );
 
     final bodyRect = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(31, 60, 58, 46),
-      const Radius.circular(25),
+      const Rect.fromLTWH(31, 60, 58, 44),
+      const Radius.circular(24),
     );
     canvas.drawRRect(bodyRect, furPaint);
     canvas.drawRRect(bodyRect, outline);
 
-    canvas.drawOval(const Rect.fromLTWH(42, 68, 36, 30), bellyPaint);
+    canvas.drawOval(const Rect.fromLTWH(42, 68, 36, 28), bellyPaint);
 
-    canvas.drawOval(const Rect.fromLTWH(35, 98, 16, 10), furPaint);
-    canvas.drawOval(const Rect.fromLTWH(35, 98, 16, 10), outline);
-    canvas.drawOval(const Rect.fromLTWH(69, 98, 16, 10), furPaint);
-    canvas.drawOval(const Rect.fromLTWH(69, 98, 16, 10), outline);
+    canvas.drawOval(
+      Rect.fromLTWH(rightFootX, 98 + rightFootOffset.clamp(-5.0, 2.0), 16, 10),
+      furPaint,
+    );
+    canvas.drawOval(
+      Rect.fromLTWH(rightFootX, 98 + rightFootOffset.clamp(-5.0, 2.0), 16, 10),
+      outline,
+    );
 
     if (pose == CapybaraPose.brew) {
       _drawApron(canvas, outline);
     }
 
     _drawHead(canvas, pal, furPaint, muzzlePaint, earPaint, cheekPaint, outline);
-
     _drawArmsAndProps(canvas, pal, furPaint, outline, t);
 
     canvas.restore();
@@ -256,14 +306,15 @@ class _CapybaraPainter extends CustomPainter {
     canvas.drawRRect(headRect, furPaint);
     canvas.drawRRect(headRect, outline);
 
+    final muzzleShift = pose == CapybaraPose.walk ? 4.0 : 0.0;
     final muzRect = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(43, 44, 34, 24),
+      Rect.fromLTWH(43 + muzzleShift, 44, 34, 24),
       const Radius.circular(14),
     );
     canvas.drawRRect(muzRect, muzzlePaint);
 
-    canvas.drawOval(const Rect.fromLTWH(32, 50, 12, 7), cheekPaint);
-    canvas.drawOval(const Rect.fromLTWH(76, 50, 12, 7), cheekPaint);
+    canvas.drawOval(Rect.fromLTWH(32 + muzzleShift * 0.5, 50, 12, 7), cheekPaint);
+    canvas.drawOval(Rect.fromLTWH(76 + muzzleShift * 0.5, 50, 12, 7), cheekPaint);
 
     final eyePaint = Paint()
       ..color = KapiColors.inkEspresso
@@ -271,14 +322,26 @@ class _CapybaraPainter extends CustomPainter {
       ..strokeWidth = 2.6
       ..strokeCap = StrokeCap.round;
 
-    final blink = (t > 0.88 && t < 0.94) || pose == CapybaraPose.sleepy;
+    final blink = (t > 0.88 && t < 0.94) ||
+        pose == CapybaraPose.sleepy ||
+        pose == CapybaraPose.sip;
     if (pose == CapybaraPose.sheepish) {
       canvas.drawCircle(const Offset(40, 42), 3.4, eyePaint);
       canvas.drawCircle(const Offset(80, 42), 3.4, eyePaint);
     } else if (blink) {
-      canvas.drawLine(const Offset(36, 43), const Offset(44, 43), eyePaint);
-      canvas.drawLine(const Offset(76, 43), const Offset(84, 43), eyePaint);
-    } else if (pose == CapybaraPose.celebrate || pose == CapybaraPose.idle) {
+      canvas.drawLine(
+        Offset(36 + muzzleShift * 0.5, 43),
+        Offset(44 + muzzleShift * 0.5, 43),
+        eyePaint,
+      );
+      canvas.drawLine(
+        Offset(76 + muzzleShift * 0.5, 43),
+        Offset(84 + muzzleShift * 0.5, 43),
+        eyePaint,
+      );
+    } else if (pose == CapybaraPose.celebrate ||
+        pose == CapybaraPose.idle ||
+        pose == CapybaraPose.stretch) {
       canvas.drawArc(
         const Rect.fromLTWH(35, 39, 10, 7),
         math.pi,
@@ -294,22 +357,42 @@ class _CapybaraPainter extends CustomPainter {
         eyePaint,
       );
     } else {
-      canvas.drawCircle(const Offset(40, 42), 2.8, Paint()..color = KapiColors.inkEspresso);
-      canvas.drawCircle(const Offset(80, 42), 2.8, Paint()..color = KapiColors.inkEspresso);
+      canvas.drawCircle(
+        Offset(40 + muzzleShift * 0.6, 42),
+        2.8,
+        Paint()..color = KapiColors.inkEspresso,
+      );
+      canvas.drawCircle(
+        Offset(80 + muzzleShift * 0.6, 42),
+        2.8,
+        Paint()..color = KapiColors.inkEspresso,
+      );
     }
 
-    canvas.drawLine(const Offset(55, 50), const Offset(58, 52), eyePaint);
-    canvas.drawLine(const Offset(65, 50), const Offset(62, 52), eyePaint);
-    canvas.drawLine(const Offset(60, 53), const Offset(60, 59), eyePaint);
+    canvas.drawLine(
+      Offset(55 + muzzleShift, 50),
+      Offset(58 + muzzleShift, 52),
+      eyePaint,
+    );
+    canvas.drawLine(
+      Offset(65 + muzzleShift, 50),
+      Offset(62 + muzzleShift, 52),
+      eyePaint,
+    );
+    canvas.drawLine(
+      Offset(60 + muzzleShift, 53),
+      Offset(60 + muzzleShift, 59),
+      eyePaint,
+    );
     canvas.drawArc(
-      const Rect.fromLTWH(51, 56, 9, 6),
+      Rect.fromLTWH(51 + muzzleShift, 56, 9, 6),
       0,
       math.pi,
       false,
       eyePaint,
     );
     canvas.drawArc(
-      const Rect.fromLTWH(60, 56, 9, 6),
+      Rect.fromLTWH(60 + muzzleShift, 56, 9, 6),
       0,
       math.pi,
       false,
@@ -318,7 +401,7 @@ class _CapybaraPainter extends CustomPainter {
 
     final sway = math.sin(t * math.pi * 2) * 2.2;
     if (pal.hasYuzuCrown) {
-      final yuzuRect = const Rect.fromLTWH(51, 10, 18, 15);
+      const yuzuRect = Rect.fromLTWH(51, 10, 18, 15);
       canvas.drawOval(yuzuRect, Paint()..color = KapiColors.yuzuGold);
       canvas.drawOval(yuzuRect, outline);
       final leaf = Path()
@@ -363,7 +446,7 @@ class _CapybaraPainter extends CustomPainter {
       canvas.drawRRect(tableRect, Paint()..color = const Color(0xFFC58A52));
       canvas.drawRRect(tableRect, outline);
 
-      final bowlRect = const Rect.fromLTWH(38, 72, 44, 18);
+      const bowlRect = Rect.fromLTWH(38, 72, 44, 18);
       canvas.drawOval(bowlRect, Paint()..color = const Color(0xFFF3EBD8));
       canvas.drawOval(bowlRect, outline);
       canvas.drawOval(
@@ -372,8 +455,8 @@ class _CapybaraPainter extends CustomPainter {
       );
 
       final whiskX = 60 + math.sin(t * math.pi * 4) * 7;
-      canvas.drawOval(Rect.fromLTWH(28, 68, 16, 12), furPaint);
-      canvas.drawOval(Rect.fromLTWH(28, 68, 16, 12), outline);
+      canvas.drawOval(const Rect.fromLTWH(28, 68, 16, 12), furPaint);
+      canvas.drawOval(const Rect.fromLTWH(28, 68, 16, 12), outline);
       canvas.drawOval(Rect.fromLTWH(whiskX + 6, 65, 16, 12), furPaint);
       canvas.drawOval(Rect.fromLTWH(whiskX + 6, 65, 16, 12), outline);
       canvas.drawLine(
@@ -384,7 +467,7 @@ class _CapybaraPainter extends CustomPainter {
     } else if (pose == CapybaraPose.sweep) {
       final swing = math.sin(t * math.pi * 2) * 8;
       canvas.drawLine(
-        Offset(46, 70),
+        const Offset(46, 70),
         Offset(34 + swing, 108),
         outline,
       );
@@ -396,23 +479,69 @@ class _CapybaraPainter extends CustomPainter {
         ..close();
       canvas.drawPath(broom, Paint()..color = KapiColors.yuzuGold);
       canvas.drawPath(broom, outline);
+
+      final puffAlpha = (1.0 - (t * 2 % 1.0)) * 0.7;
+      final puffR = 3.0 + (t * 2 % 1.0) * 4.0;
+      canvas.drawCircle(
+        Offset(22 + swing * 1.2, 111 - (t * 2 % 1.0) * 8),
+        puffR,
+        Paint()..color = Colors.white.withValues(alpha: puffAlpha),
+      );
+
+      canvas.drawOval(const Rect.fromLTWH(34, 72, 14, 11), furPaint);
+      canvas.drawOval(const Rect.fromLTWH(34, 72, 14, 11), outline);
+      canvas.drawOval(const Rect.fromLTWH(72, 74, 14, 11), furPaint);
+      canvas.drawOval(const Rect.fromLTWH(72, 74, 14, 11), outline);
+    } else if (pose == CapybaraPose.sip) {
+      final lift = math.sin(t * math.pi * 2) * 3;
+      final cupRect = RRect.fromRectAndRadius(
+        Rect.fromLTWH(49, 71 - lift, 22, 18),
+        const Radius.circular(6),
+      );
+      canvas.drawRRect(cupRect, Paint()..color = const Color(0xFFB5DDA0));
+      canvas.drawRRect(cupRect, outline);
+      canvas.drawOval(
+        Rect.fromLTWH(52, 69 - lift, 16, 6),
+        Paint()..color = const Color(0xFF7FA858),
+      );
+      final steam = Path()
+        ..moveTo(57, 66 - lift)
+        ..quadraticBezierTo(54, 59 - lift, 59, 54 - lift);
+      canvas.drawPath(
+        steam,
+        Paint()
+          ..color = Colors.white.withValues(alpha: 0.75)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.0
+          ..strokeCap = StrokeCap.round,
+      );
+      canvas.drawOval(Rect.fromLTWH(34, 73 - lift * 0.4, 15, 11), furPaint);
+      canvas.drawOval(Rect.fromLTWH(34, 73 - lift * 0.4, 15, 11), outline);
+      canvas.drawOval(Rect.fromLTWH(71, 73 - lift * 0.4, 15, 11), furPaint);
+      canvas.drawOval(Rect.fromLTWH(71, 73 - lift * 0.4, 15, 11), outline);
     } else if (pose == CapybaraPose.sheepish) {
-      canvas.drawOval(const Rect.fromLTWH(46, 72, 28, 22), Paint()..color = KapiColors.berryPurple);
+      canvas.drawOval(
+        const Rect.fromLTWH(46, 72, 28, 22),
+        Paint()..color = KapiColors.berryPurple,
+      );
       canvas.drawOval(const Rect.fromLTWH(46, 72, 28, 22), outline);
       canvas.drawOval(const Rect.fromLTWH(34, 74, 15, 11), furPaint);
       canvas.drawOval(const Rect.fromLTWH(34, 74, 15, 11), outline);
       canvas.drawOval(const Rect.fromLTWH(71, 74, 15, 11), furPaint);
       canvas.drawOval(const Rect.fromLTWH(71, 74, 15, 11), outline);
-    } else if (pose == CapybaraPose.celebrate) {
+    } else if (pose == CapybaraPose.celebrate || pose == CapybaraPose.stretch) {
+      final raise = pose == CapybaraPose.stretch
+          ? math.sin(t * math.pi * 2) * 0.25 - 0.85
+          : -0.6;
       canvas.save();
       canvas.translate(30, 68);
-      canvas.rotate(-0.6);
+      canvas.rotate(raise);
       canvas.drawOval(const Rect.fromLTWH(-7, -9, 14, 18), furPaint);
       canvas.drawOval(const Rect.fromLTWH(-7, -9, 14, 18), outline);
       canvas.restore();
       canvas.save();
       canvas.translate(90, 68);
-      canvas.rotate(0.6);
+      canvas.rotate(-raise);
       canvas.drawOval(const Rect.fromLTWH(-7, -9, 14, 18), furPaint);
       canvas.drawOval(const Rect.fromLTWH(-7, -9, 14, 18), outline);
       canvas.restore();
@@ -427,6 +556,21 @@ class _CapybaraPainter extends CustomPainter {
       canvas.drawOval(const Rect.fromLTWH(34, 74, 14, 10), outline);
       canvas.drawOval(const Rect.fromLTWH(72, 74, 14, 10), furPaint);
       canvas.drawOval(const Rect.fromLTWH(72, 74, 14, 10), outline);
+    } else if (pose == CapybaraPose.walk) {
+      final armSwing = math.sin(t * math.pi * 2) * 0.45;
+      canvas.save();
+      canvas.translate(32, 76);
+      canvas.rotate(armSwing + 0.15);
+      canvas.drawOval(const Rect.fromLTWH(-6, -4, 12, 16), furPaint);
+      canvas.drawOval(const Rect.fromLTWH(-6, -4, 12, 16), outline);
+      canvas.restore();
+
+      canvas.save();
+      canvas.translate(88, 76);
+      canvas.rotate(-armSwing - 0.15);
+      canvas.drawOval(const Rect.fromLTWH(-6, -4, 12, 16), furPaint);
+      canvas.drawOval(const Rect.fromLTWH(-6, -4, 12, 16), outline);
+      canvas.restore();
     } else {
       final waveAngle = pose == CapybaraPose.wave
           ? math.sin(t * math.pi * 4) * 0.35 - 0.5
@@ -450,7 +594,11 @@ class _CapybaraPainter extends CustomPainter {
   void _drawSparkles(Canvas canvas, double t) {
     final p = Paint()..color = KapiColors.yuzuGold;
     final scale = 0.75 + 0.25 * math.sin(t * math.pi * 2).abs();
-    for (final pt in [const Offset(18, 30), const Offset(102, 26), const Offset(104, 72)]) {
+    for (final pt in [
+      const Offset(18, 30),
+      const Offset(102, 26),
+      const Offset(104, 72),
+    ]) {
       canvas.save();
       canvas.translate(pt.dx, pt.dy);
       canvas.scale(scale, scale);
@@ -470,6 +618,7 @@ class _CapybaraPainter extends CustomPainter {
     return old.t != t ||
         old.skinId != skinId ||
         old.pose != pose ||
+        old.facingLeft != facingLeft ||
         old.nightTint != nightTint;
   }
 }
@@ -647,7 +796,11 @@ class _CraftPainter extends CustomPainter {
         canvas.drawRRect(glass, Paint()..color = const Color(0xFFEBD2B0));
         canvas.drawRRect(glass, outline);
         for (final bx in [25.0, 32.0, 39.0]) {
-          canvas.drawCircle(Offset(bx, 47), 3.4, Paint()..color = KapiColors.inkEspresso);
+          canvas.drawCircle(
+            Offset(bx, 47),
+            3.4,
+            Paint()..color = KapiColors.inkEspresso,
+          );
         }
         canvas.drawLine(const Offset(38, 6), const Offset(35, 18), outline);
         break;

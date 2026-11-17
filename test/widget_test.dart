@@ -1,10 +1,13 @@
 import 'dart:io';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kapibrew/core/app_controller.dart';
 import 'package:kapibrew/core/models.dart';
 import 'package:kapibrew/core/native_bridge.dart';
 import 'package:kapibrew/main.dart';
+import 'package:kapibrew/modals/decor_modal.dart';
+import 'package:kapibrew/widgets/capybara_painter.dart';
+import 'package:kapibrew/widgets/room_diorama.dart';
 
 class _SilentAudio extends KapibrewAudioEngine {
   @override
@@ -88,16 +91,37 @@ void main() {
     );
     await tester.runAsync(() => ctrl.initialize(overrideDir: tmp.path));
 
-    await tester.pumpWidget(KapibrewApp(controller: ctrl));
+    await tester.pumpWidget(KapibrewApp(controller: ctrl, skipSplash: true));
     await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Scrolling late...'), findsOneWidget);
+    expect(find.text('Tap to reveal...'), findsOneWidget);
+    expect(find.textContaining('A cozy studio opening'), findsNothing);
+
+    await tester.pump(const Duration(milliseconds: 750));
+    expect(find.text('Endless noise...'), findsOneWidget);
+
+    await tester.tap(find.text('Tap to reveal...'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Warm matcha scent!'), findsOneWidget);
     expect(find.textContaining('A cozy studio opening'), findsOneWidget);
 
     ctrl.completeOnboarding('YuzuKapi');
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
     expect(find.text('YuzuKapi'), findsOneWidget);
     expect(find.text('Focus'), findsOneWidget);
     expect(find.text('Decor'), findsOneWidget);
     expect(find.text('Stats'), findsOneWidget);
+
+    await tester.tap(find.text('Decor'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.byType(DecorStudioModal), findsOneWidget);
+    expect(find.byType(DecorItemThumbnail), findsWidgets);
+    expect(find.byIcon(Icons.chair_rounded), findsNothing);
+    Navigator.of(tester.element(find.byType(DecorStudioModal))).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
 
     await tester.tap(find.text('Stats'));
     await tester.pump(const Duration(milliseconds: 400));
@@ -107,6 +131,58 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Deep Focus Mode'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    ctrl.dispose();
+    tmp.deleteSync(recursive: true);
+  });
+
+  testWidgets('Loading splash transitions to onboarding and all 13 decor thumbnails render', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 1600);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final tmp = Directory.systemTemp.createTempSync('kapibrew_splash_');
+    final ctrl = AppController(
+      nativeBridge: _StubNative(),
+      audioEngine: _SilentAudio(),
+    );
+    await tester.runAsync(() => ctrl.initialize(overrideDir: tmp.path));
+
+    await tester.pumpWidget(KapibrewApp(controller: ctrl));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('KAPIBREW'), findsOneWidget);
+    expect(find.text('Brewing your cozy studio...'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 1900));
+    expect(find.text('Brewing your cozy studio...'), findsNothing);
+    expect(find.text('Scrolling late...'), findsOneWidget);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Wrap(
+            children: [
+              for (int slot = 1; slot <= 13; slot++)
+                DecorItemThumbnail(slot: slot, themeKey: 'oat'),
+              for (final pose in CapybaraPose.values)
+                CapybaraCharacter(
+                  skinId: 'cocoa',
+                  pose: pose,
+                  size: 64,
+                  facingLeft: pose == CapybaraPose.walk,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.byType(DecorItemThumbnail), findsNWidgets(13));
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();

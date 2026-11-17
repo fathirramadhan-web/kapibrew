@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import '../core/theme.dart';
 import 'capybara_painter.dart';
 
@@ -210,21 +211,103 @@ class RoomDiorama extends StatefulWidget {
 
 class _RoomDioramaState extends State<RoomDiorama>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _roamCtrl;
-  int _poseTick = 0;
+  late final Ticker _ticker;
+  final math.Random _rng = math.Random();
+  Duration _lastElapsed = Duration.zero;
+
+  double _posX = 148.0;
+  double _posY = 232.0;
+  double _targetX = 148.0;
+  double _targetY = 232.0;
+  bool _isWalking = false;
+  bool _facingLeft = false;
+  double _pauseRemaining = 1.6;
+  double _celebrateRemaining = 0.0;
+  CapybaraPose _idlePose = CapybaraPose.idle;
+
+  static const List<CapybaraPose> _idlePool = [
+    CapybaraPose.idle,
+    CapybaraPose.sweep,
+    CapybaraPose.sip,
+    CapybaraPose.stretch,
+    CapybaraPose.wave,
+  ];
 
   @override
   void initState() {
     super.initState();
-    _roamCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 9),
-    )..repeat(reverse: true);
+    _ticker = createTicker(_onTick)..start();
+  }
+
+  void _onTick(Duration elapsed) {
+    final dt = ((elapsed - _lastElapsed).inMicroseconds / 1000000.0).clamp(
+      0.0,
+      0.08,
+    );
+    _lastElapsed = elapsed;
+    if (dt <= 0) return;
+
+    if (widget.zoomOnCompanion) {
+      if ((_posX - 150).abs() > 0.5 || (_posY - 232).abs() > 0.5) {
+        setState(() {
+          _posX += (150 - _posX) * (dt * 4).clamp(0.0, 1.0);
+          _posY += (232 - _posY) * (dt * 4).clamp(0.0, 1.0);
+          _isWalking = false;
+        });
+      }
+      return;
+    }
+
+    if (_celebrateRemaining > 0) {
+      setState(() {
+        _celebrateRemaining = (_celebrateRemaining - dt).clamp(0.0, 5.0);
+      });
+      return;
+    }
+
+    if (_isWalking) {
+      final dx = _targetX - _posX;
+      final dy = _targetY - _posY;
+      final dist = math.sqrt(dx * dx + dy * dy);
+      const speed = 38.0;
+      if (dist <= speed * dt + 1.0) {
+        setState(() {
+          _posX = _targetX;
+          _posY = _targetY;
+          _isWalking = false;
+          _pauseRemaining = 2.4 + _rng.nextDouble() * 2.2;
+          _idlePose = _idlePool[_rng.nextInt(_idlePool.length)];
+        });
+      } else {
+        setState(() {
+          _posX += (dx / dist) * speed * dt;
+          _posY += (dy / dist) * speed * dt;
+          if (dx.abs() > 1.5) {
+            _facingLeft = dx < 0;
+          }
+        });
+      }
+    } else {
+      _pauseRemaining -= dt;
+      if (_pauseRemaining <= 0) {
+        final nextY = 205.0 + _rng.nextDouble() * 56.0;
+        final tDepth = (nextY - 196.0) / 78.0;
+        final minX = 88.0 - tDepth * 14.0;
+        final maxX = 208.0 + tDepth * 14.0;
+        final nextX = minX + _rng.nextDouble() * (maxX - minX);
+        setState(() {
+          _targetX = nextX;
+          _targetY = nextY;
+          _isWalking = true;
+          _facingLeft = _targetX < _posX;
+        });
+      }
+    }
   }
 
   @override
   void dispose() {
-    _roamCtrl.dispose();
+    _ticker.dispose();
     super.dispose();
   }
 
@@ -237,19 +320,19 @@ class _RoomDioramaState extends State<RoomDiorama>
   }
 
   static const Map<int, Offset> pinFractions = {
-    1: Offset(0.16, 0.84),
-    2: Offset(0.20, 0.64),
-    3: Offset(0.38, 0.59),
-    4: Offset(0.41, 0.45),
-    5: Offset(0.51, 0.52),
-    6: Offset(0.75, 0.58),
-    7: Offset(0.76, 0.83),
-    8: Offset(0.68, 0.72),
-    9: Offset(0.27, 0.30),
-    10: Offset(0.83, 0.36),
-    11: Offset(0.16, 0.46),
-    12: Offset(0.55, 0.31),
-    13: Offset(0.14, 0.19),
+    1: Offset(0.19, 0.80),
+    2: Offset(0.19, 0.62),
+    3: Offset(0.37, 0.56),
+    4: Offset(0.41, 0.44),
+    5: Offset(0.50, 0.51),
+    6: Offset(0.71, 0.56),
+    7: Offset(0.73, 0.78),
+    8: Offset(0.65, 0.69),
+    9: Offset(0.28, 0.30),
+    10: Offset(0.73, 0.30),
+    11: Offset(0.17, 0.41),
+    12: Offset(0.50, 0.32),
+    13: Offset(0.16, 0.21),
   };
 
   @override
@@ -261,6 +344,13 @@ class _RoomDioramaState extends State<RoomDiorama>
     return LayoutBuilder(
       builder: (context, constraints) {
         final boxSize = math.min(constraints.maxWidth, constraints.maxHeight);
+        final scale = boxSize / 300.0;
+        final depthScale = 0.88 + ((_posY - 196.0) / 78.0) * 0.18;
+        final charSize = boxSize * 0.25 * depthScale;
+        final activePose = _celebrateRemaining > 0
+            ? CapybaraPose.celebrate
+            : (_isWalking ? CapybaraPose.walk : _idlePose);
+
         return Center(
           child: AnimatedScale(
             scale: widget.zoomOnCompanion ? 1.48 : 1.0,
@@ -284,33 +374,39 @@ class _RoomDioramaState extends State<RoomDiorama>
                       ),
                     ),
                   ),
-                  AnimatedBuilder(
-                    animation: _roamCtrl,
-                    builder: (_, __) {
-                      final xBias = widget.zoomOnCompanion
-                          ? 0.0
-                          : math.sin(_roamCtrl.value * math.pi) * 0.24 - 0.08;
-                      final pose = _poseTick % 5 == 4
-                          ? CapybaraPose.sweep
-                          : (_poseTick % 3 == 2
-                              ? CapybaraPose.wave
-                              : CapybaraPose.idle);
-                      return Align(
-                        alignment: Alignment(xBias, 0.42),
-                        child: GestureDetector(
-                          onTap: () {
-                            setState(() => _poseTick++);
-                            widget.onTapCompanion?.call();
+                  Positioned(
+                    left: _posX * scale - charSize * 0.5,
+                    top: _posY * scale - charSize * 0.91,
+                    child: GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          _celebrateRemaining = 1.6;
+                          _isWalking = false;
+                        });
+                        widget.onTapCompanion?.call();
+                      },
+                      child: CapybaraCharacter(
+                        skinId: widget.skinId,
+                        pose: activePose,
+                        facingLeft: _facingLeft,
+                        size: charSize,
+                        nightTint: nightTint,
+                      ),
+                    ),
+                  ),
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: CustomPaint(
+                        painter: _FrontFurnitureOverlayPainter(
+                          phase: widget.phase,
+                          themes: {
+                            1: _themeFor(1),
+                            7: _themeFor(7),
                           },
-                          child: CapybaraCharacter(
-                            skinId: widget.skinId,
-                            pose: pose,
-                            size: boxSize * 0.29,
-                            nightTint: nightTint,
-                          ),
+                          companionY: _posY,
                         ),
-                      );
-                    },
+                      ),
+                    ),
                   ),
                   if (widget.showPins)
                     for (final entry in pinFractions.entries)
@@ -370,11 +466,31 @@ class _ThemePalette {
 
 _ThemePalette _themeColors(String key, DayPhase phase) {
   final base = switch (key) {
-    'matcha' => const _ThemePalette(Color(0xFF9AC272), Color(0xFFD5E6B3), Color(0xFF648C42)),
-    'blueberry' => const _ThemePalette(Color(0xFF7B9CD6), Color(0xFFCADBF4), Color(0xFF4D6DA8)),
-    'yuzu' => const _ThemePalette(Color(0xFFF0B856), Color(0xFFFBE3AE), Color(0xFFC98626)),
-    'espresso' => const _ThemePalette(Color(0xFF735346), Color(0xFFA98879), Color(0xFF4B342B)),
-    _ => const _ThemePalette(Color(0xFFE7C79E), Color(0xFFF7ECD6), Color(0xFFBC8D5C)),
+    'matcha' => const _ThemePalette(
+        Color(0xFF9AC272),
+        Color(0xFFD5E6B3),
+        Color(0xFF648C42),
+      ),
+    'blueberry' => const _ThemePalette(
+        Color(0xFF7B9CD6),
+        Color(0xFFCADBF4),
+        Color(0xFF4D6DA8),
+      ),
+    'yuzu' => const _ThemePalette(
+        Color(0xFFF0B856),
+        Color(0xFFFBE3AE),
+        Color(0xFFC98626),
+      ),
+    'espresso' => const _ThemePalette(
+        Color(0xFF735346),
+        Color(0xFFA98879),
+        Color(0xFF4B342B),
+      ),
+    _ => const _ThemePalette(
+        Color(0xFFE7C79E),
+        Color(0xFFF7ECD6),
+        Color(0xFFBC8D5C),
+      ),
   };
   if (phase == DayPhase.night) {
     return _ThemePalette(
@@ -413,7 +529,7 @@ class _RoomPainter extends CustomPainter {
     final outline = Paint()
       ..color = KapiColors.inkEspresso
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.6
+      ..strokeWidth = 2.5
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
 
@@ -424,7 +540,11 @@ class _RoomPainter extends CustomPainter {
       _ => _themeColors('oat', phase),
     };
     final outerWood = caseId == 'sakura_blush'
-        ? Color.lerp(const Color(0xFFE7B6BA), Colors.black, phase == DayPhase.night ? 0.35 : 0)!
+        ? Color.lerp(
+            const Color(0xFFE7B6BA),
+            Colors.black,
+            phase == DayPhase.night ? 0.35 : 0,
+          )!
         : casePal.primary;
     final outerRoof = Color.lerp(outerWood, Colors.white, 0.2)!;
 
@@ -455,13 +575,14 @@ class _RoomPainter extends CustomPainter {
 
     final roomTheme = _themeColors(themes[13] ?? 'oat', phase);
     final wallBack = roomTheme.secondary;
-    final wallSide = Color.lerp(wallBack, Colors.black, 0.12)!;
+    final wallSide = Color.lerp(wallBack, Colors.black, 0.1)!;
     final floorColor = roomTheme.primary;
+    final baseboardColor = roomTheme.accent;
 
     final leftWall = Path()
       ..moveTo(32, 50)
-      ..lineTo(66, 76)
-      ..lineTo(66, 232)
+      ..lineTo(68, 62)
+      ..lineTo(68, 196)
       ..lineTo(32, 274)
       ..close();
     canvas.drawPath(leftWall, Paint()..color = wallSide);
@@ -469,25 +590,61 @@ class _RoomPainter extends CustomPainter {
 
     final rightWall = Path()
       ..moveTo(268, 50)
-      ..lineTo(234, 76)
-      ..lineTo(234, 232)
+      ..lineTo(232, 62)
+      ..lineTo(232, 196)
       ..lineTo(268, 274)
       ..close();
     canvas.drawPath(rightWall, Paint()..color = wallSide);
     canvas.drawPath(rightWall, outline);
 
-    final backWall = const Rect.fromLTWH(66, 76, 168, 156);
+    const backWall = Rect.fromLTWH(68, 62, 164, 134);
     canvas.drawRect(backWall, Paint()..color = wallBack);
     canvas.drawRect(backWall, outline);
 
     final floorPoly = Path()
-      ..moveTo(66, 232)
-      ..lineTo(234, 232)
+      ..moveTo(68, 196)
+      ..lineTo(232, 196)
       ..lineTo(268, 274)
       ..lineTo(32, 274)
       ..close();
     canvas.drawPath(floorPoly, Paint()..color = floorColor);
     canvas.drawPath(floorPoly, outline);
+
+    final plankPaint = Paint()
+      ..color = Color.lerp(floorColor, baseboardColor, 0.35)!
+      ..strokeWidth = 1.2;
+    for (final yOff in [212.0, 232.0, 253.0]) {
+      final frac = (yOff - 196.0) / 78.0;
+      canvas.drawLine(
+        Offset(68 - frac * 36, yOff),
+        Offset(232 + frac * 36, yOff),
+        plankPaint,
+      );
+    }
+
+    canvas.drawRect(
+      const Rect.fromLTWH(68, 189, 164, 7),
+      Paint()..color = baseboardColor,
+    );
+    canvas.drawRect(const Rect.fromLTWH(68, 189, 164, 7), outline);
+
+    final leftBase = Path()
+      ..moveTo(32, 265)
+      ..lineTo(68, 189)
+      ..lineTo(68, 196)
+      ..lineTo(32, 274)
+      ..close();
+    canvas.drawPath(leftBase, Paint()..color = baseboardColor);
+    canvas.drawPath(leftBase, outline);
+
+    final rightBase = Path()
+      ..moveTo(232, 189)
+      ..lineTo(268, 265)
+      ..lineTo(268, 274)
+      ..lineTo(232, 196)
+      ..close();
+    canvas.drawPath(rightBase, Paint()..color = baseboardColor);
+    canvas.drawPath(rightBase, outline);
 
     _drawWindow(canvas, outline, themes[12] ?? 'oat');
 
@@ -518,12 +675,6 @@ class _RoomPainter extends CustomPainter {
     if ((themes[6] ?? '').isNotEmpty) {
       _drawSofa(canvas, outline, themes[6]!);
     }
-    if ((themes[1] ?? '').isNotEmpty) {
-      _drawPlant(canvas, outline, themes[1]!);
-    }
-    if ((themes[7] ?? '').isNotEmpty) {
-      _drawTeaTable(canvas, outline, themes[7]!);
-    }
 
     canvas.restore();
   }
@@ -535,163 +686,327 @@ class _RoomPainter extends CustomPainter {
       DayPhase.sunset => const Color(0xFFEEA49B),
       DayPhase.night => const Color(0xFF2B356A),
     };
-    const winRect = Rect.fromLTWH(102, 86, 98, 68);
+    const winRect = Rect.fromLTWH(102, 74, 96, 62);
     canvas.drawRect(winRect, Paint()..color = skyColor);
     canvas.drawOval(
-      const Rect.fromLTWH(112, 128, 78, 24),
-      Paint()..color = phase == DayPhase.night ? const Color(0xFF3E4A84) : const Color(0xFFCDE6F7),
+      const Rect.fromLTWH(112, 110, 76, 22),
+      Paint()
+        ..color = phase == DayPhase.night
+            ? const Color(0xFF3E4A84)
+            : const Color(0xFFCDE6F7),
     );
     canvas.drawRect(winRect, outline);
-    canvas.drawLine(const Offset(151, 86), const Offset(151, 154), outline);
+    canvas.drawLine(const Offset(150, 74), const Offset(150, 136), outline);
 
     final curL = Path()
-      ..moveTo(102, 86)
-      ..lineTo(132, 86)
-      ..quadraticBezierTo(122, 120, 130, 154)
-      ..lineTo(102, 154)
+      ..moveTo(102, 74)
+      ..lineTo(130, 74)
+      ..quadraticBezierTo(120, 105, 128, 136)
+      ..lineTo(102, 136)
       ..close();
     final curR = Path()
-      ..moveTo(200, 86)
-      ..lineTo(170, 86)
-      ..quadraticBezierTo(180, 120, 172, 154)
-      ..lineTo(200, 154)
+      ..moveTo(198, 74)
+      ..lineTo(170, 74)
+      ..quadraticBezierTo(180, 105, 172, 136)
+      ..lineTo(198, 136)
       ..close();
     final cp = Paint()..color = tp.secondary;
     canvas.drawPath(curL, cp);
     canvas.drawPath(curL, outline);
     canvas.drawPath(curR, cp);
     canvas.drawPath(curR, outline);
+
+    final sill = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(98, 135, 104, 6),
+      const Radius.circular(2),
+    );
+    canvas.drawRRect(sill, Paint()..color = tp.primary);
+    canvas.drawRRect(sill, outline);
   }
 
   void _drawWallArt(Canvas canvas, Paint outline, String theme) {
     final tp = _themeColors(theme, phase);
-    const r = Rect.fromLTWH(72, 92, 24, 28);
+    const r = Rect.fromLTWH(74, 80, 22, 28);
     canvas.drawRect(r, Paint()..color = tp.secondary);
     canvas.drawRect(r, outline);
-    canvas.drawCircle(const Offset(84, 106), 6, Paint()..color = tp.primary);
+    canvas.drawCircle(const Offset(85, 94), 6, Paint()..color = tp.primary);
+    canvas.drawCircle(const Offset(85, 94), 6, outline);
+    canvas.drawRect(
+      const Rect.fromLTWH(82, 77, 6, 5),
+      Paint()..color = KapiColors.coralMain,
+    );
   }
 
   void _drawCalendar(Canvas canvas, Paint outline, String theme) {
     final tp = _themeColors(theme, phase);
-    const r = Rect.fromLTWH(208, 100, 22, 28);
+    const r = Rect.fromLTWH(205, 82, 22, 28);
     canvas.drawRect(r, Paint()..color = KapiColors.creamPaper);
-    canvas.drawRect(const Rect.fromLTWH(208, 100, 22, 9), Paint()..color = tp.primary);
+    canvas.drawRect(
+      const Rect.fromLTWH(205, 82, 22, 9),
+      Paint()..color = tp.primary,
+    );
     canvas.drawRect(r, outline);
+    for (final dotX in [210.0, 216.0, 222.0]) {
+      canvas.drawCircle(
+        Offset(dotX, 98),
+        1.5,
+        Paint()..color = KapiColors.inkCocoa,
+      );
+      canvas.drawCircle(
+        Offset(dotX, 104),
+        1.5,
+        Paint()..color = KapiColors.inkCocoa,
+      );
+    }
   }
 
   void _drawPinboard(Canvas canvas, Paint outline, String theme) {
     final tp = _themeColors(theme, phase);
     final board = Path()
-      ..moveTo(39, 106)
-      ..lineTo(60, 120)
-      ..lineTo(60, 166)
-      ..lineTo(39, 152)
+      ..moveTo(41, 96)
+      ..lineTo(62, 106)
+      ..lineTo(62, 152)
+      ..lineTo(41, 144)
       ..close();
     canvas.drawPath(board, Paint()..color = tp.primary);
     canvas.drawPath(board, outline);
-    canvas.drawRect(
-      const Rect.fromLTWH(45, 126, 10, 12),
-      Paint()..color = KapiColors.yuzuGold,
-    );
+    final note = Path()
+      ..moveTo(46, 112)
+      ..lineTo(57, 117)
+      ..lineTo(57, 132)
+      ..lineTo(46, 127)
+      ..close();
+    canvas.drawPath(note, Paint()..color = KapiColors.yuzuGold);
+    canvas.drawPath(note, outline);
   }
 
   void _drawRug(Canvas canvas, Paint outline, String theme) {
     final tp = _themeColors(theme, phase);
     final rug = Path()
-      ..moveTo(156, 206)
-      ..lineTo(234, 206)
-      ..lineTo(250, 232)
-      ..lineTo(148, 232)
+      ..moveTo(154, 203)
+      ..lineTo(234, 203)
+      ..lineTo(250, 238)
+      ..lineTo(144, 238)
       ..close();
     canvas.drawPath(rug, Paint()..color = tp.secondary);
     canvas.drawPath(rug, outline);
+    final inner = Path()
+      ..moveTo(162, 208)
+      ..lineTo(228, 208)
+      ..lineTo(240, 233)
+      ..lineTo(154, 233)
+      ..close();
+    canvas.drawPath(
+      inner,
+      Paint()
+        ..color = tp.primary
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.0,
+    );
   }
 
   void _drawDesk(Canvas canvas, Paint outline, String theme) {
     final tp = _themeColors(theme, phase);
-    final deskTop = const Rect.fromLTWH(86, 174, 86, 16);
-    canvas.drawRect(deskTop, Paint()..color = tp.primary);
-    canvas.drawRect(deskTop, outline);
-    canvas.drawRect(const Rect.fromLTWH(92, 190, 8, 32), Paint()..color = tp.accent);
-    canvas.drawRect(const Rect.fromLTWH(92, 190, 8, 32), outline);
-    canvas.drawRect(const Rect.fromLTWH(158, 190, 8, 32), Paint()..color = tp.accent);
-    canvas.drawRect(const Rect.fromLTWH(158, 190, 8, 32), outline);
+    canvas.drawOval(
+      const Rect.fromLTWH(76, 196, 86, 10),
+      Paint()..color = const Color(0x284A3428),
+    );
+    canvas.drawRect(
+      const Rect.fromLTWH(80, 172, 8, 28),
+      Paint()..color = tp.accent,
+    );
+    canvas.drawRect(const Rect.fromLTWH(80, 172, 8, 28), outline);
+    canvas.drawRect(
+      const Rect.fromLTWH(150, 172, 8, 28),
+      Paint()..color = tp.accent,
+    );
+    canvas.drawRect(const Rect.fromLTWH(150, 172, 8, 28), outline);
+    final deskTop = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(74, 158, 92, 15),
+      const Radius.circular(3),
+    );
+    canvas.drawRRect(deskTop, Paint()..color = tp.primary);
+    canvas.drawRRect(deskTop, outline);
   }
 
   void _drawDeskGear(Canvas canvas, Paint outline, String theme) {
     final tp = _themeColors(theme, phase);
+    canvas.drawRect(
+      const Rect.fromLTWH(116, 153, 14, 5),
+      Paint()..color = tp.accent,
+    );
+    canvas.drawRect(const Rect.fromLTWH(116, 153, 14, 5), outline);
+
     final monitor = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(106, 140, 44, 28),
+      const Rect.fromLTWH(101, 126, 44, 28),
       const Radius.circular(4),
     );
     canvas.drawRRect(monitor, Paint()..color = tp.accent);
     canvas.drawRRect(monitor, outline);
     canvas.drawRect(
-      const Rect.fromLTWH(110, 144, 36, 20),
+      const Rect.fromLTWH(105, 130, 36, 20),
       Paint()..color = tp.secondary,
     );
-    canvas.drawLine(const Offset(128, 168), const Offset(128, 174), outline);
+
     canvas.drawRect(
-      const Rect.fromLTWH(112, 176, 32, 7),
+      const Rect.fromLTWH(108, 161, 30, 6),
       Paint()..color = KapiColors.creamPaper,
     );
-    canvas.drawRect(const Rect.fromLTWH(112, 176, 32, 7), outline);
-    canvas.drawCircle(const Offset(94, 164), 7, Paint()..color = tp.primary);
-    canvas.drawCircle(const Offset(94, 164), 7, outline);
+    canvas.drawRect(const Rect.fromLTWH(108, 161, 30, 6), outline);
+
+    canvas.drawRect(
+      const Rect.fromLTWH(83, 154, 12, 4),
+      Paint()..color = tp.accent,
+    );
+    canvas.drawRect(const Rect.fromLTWH(83, 154, 12, 4), outline);
+    canvas.drawLine(const Offset(89, 154), const Offset(87, 144), outline);
+    canvas.drawCircle(
+      const Offset(90, 142),
+      7,
+      Paint()..color = tp.primary,
+    );
+    canvas.drawCircle(const Offset(90, 142), 7, outline);
   }
 
   void _drawChair(Canvas canvas, Paint outline, String theme) {
     final tp = _themeColors(theme, phase);
+    canvas.drawOval(
+      const Rect.fromLTWH(102, 209, 26, 8),
+      Paint()..color = const Color(0x284A3428),
+    );
+    canvas.drawLine(const Offset(115, 198), const Offset(115, 212), outline);
+    canvas.drawLine(const Offset(104, 212), const Offset(126, 212), outline);
+    final seat = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(101, 192, 28, 7),
+      const Radius.circular(3),
+    );
+    canvas.drawRRect(seat, Paint()..color = tp.accent);
+    canvas.drawRRect(seat, outline);
     final back = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(102, 182, 26, 24),
-      const Radius.circular(8),
+      const Rect.fromLTWH(103, 170, 24, 22),
+      const Radius.circular(7),
     );
     canvas.drawRRect(back, Paint()..color = tp.primary);
     canvas.drawRRect(back, outline);
-    canvas.drawLine(const Offset(115, 206), const Offset(115, 222), outline);
-    canvas.drawLine(const Offset(104, 222), const Offset(126, 222), outline);
   }
 
   void _drawSideShelf(Canvas canvas, Paint outline, String theme) {
     final tp = _themeColors(theme, phase);
+    canvas.drawOval(
+      const Rect.fromLTWH(40, 228, 36, 11),
+      Paint()..color = const Color(0x284A3428),
+    );
     final cab = Path()
-      ..moveTo(42, 196)
-      ..lineTo(74, 178)
-      ..lineTo(74, 218)
-      ..lineTo(42, 238)
+      ..moveTo(41, 186)
+      ..lineTo(72, 168)
+      ..lineTo(72, 216)
+      ..lineTo(41, 236)
       ..close();
     canvas.drawPath(cab, Paint()..color = tp.primary);
     canvas.drawPath(cab, outline);
-    canvas.drawRect(const Rect.fromLTWH(48, 180, 10, 16), Paint()..color = tp.secondary);
-    canvas.drawRect(const Rect.fromLTWH(48, 180, 10, 16), outline);
+    final topFace = Path()
+      ..moveTo(41, 186)
+      ..lineTo(54, 174)
+      ..lineTo(72, 168)
+      ..lineTo(59, 180)
+      ..close();
+    canvas.drawPath(topFace, Paint()..color = tp.secondary);
+    canvas.drawPath(topFace, outline);
+
+    canvas.drawRect(
+      const Rect.fromLTWH(49, 165, 9, 15),
+      Paint()..color = tp.secondary,
+    );
+    canvas.drawRect(const Rect.fromLTWH(49, 165, 9, 15), outline);
+    canvas.drawRect(
+      const Rect.fromLTWH(58, 162, 8, 16),
+      Paint()..color = KapiColors.matchaLight,
+    );
+    canvas.drawRect(const Rect.fromLTWH(58, 162, 8, 16), outline);
   }
 
   void _drawSofa(Canvas canvas, Paint outline, String theme) {
     final tp = _themeColors(theme, phase);
+    canvas.drawOval(
+      const Rect.fromLTWH(170, 210, 72, 12),
+      Paint()..color = const Color(0x284A3428),
+    );
     final back = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(174, 164, 62, 34),
+      const Rect.fromLTWH(176, 156, 60, 34),
       const Radius.circular(14),
     );
     canvas.drawRRect(back, Paint()..color = tp.primary);
     canvas.drawRRect(back, outline);
     final seat = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(170, 184, 70, 26),
+      const Rect.fromLTWH(172, 178, 68, 28),
       const Radius.circular(10),
     );
     canvas.drawRRect(seat, Paint()..color = tp.secondary);
     canvas.drawRRect(seat, outline);
+    canvas.drawRect(
+      const Rect.fromLTWH(180, 206, 7, 8),
+      Paint()..color = tp.accent,
+    );
+    canvas.drawRect(const Rect.fromLTWH(180, 206, 7, 8), outline);
+    canvas.drawRect(
+      const Rect.fromLTWH(225, 206, 7, 8),
+      Paint()..color = tp.accent,
+    );
+    canvas.drawRect(const Rect.fromLTWH(225, 206, 7, 8), outline);
     canvas.drawCircle(
-      const Offset(214, 182),
+      const Offset(214, 178),
       8,
       Paint()..color = KapiColors.yuzuGold,
     );
-    canvas.drawCircle(const Offset(214, 182), 8, outline);
+    canvas.drawCircle(const Offset(214, 178), 8, outline);
+  }
+
+  @override
+  bool shouldRepaint(covariant _RoomPainter old) {
+    return old.phase != phase || old.caseId != caseId || old.themes != themes;
+  }
+}
+
+class _FrontFurnitureOverlayPainter extends CustomPainter {
+  final DayPhase phase;
+  final Map<int, String> themes;
+  final double companionY;
+
+  const _FrontFurnitureOverlayPainter({
+    required this.phase,
+    required this.themes,
+    required this.companionY,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width / 300.0;
+    canvas.save();
+    canvas.scale(s, s);
+    final outline = Paint()
+      ..color = KapiColors.inkEspresso
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    if ((themes[1] ?? '').isNotEmpty) {
+      _drawPlant(canvas, outline, themes[1]!);
+    }
+    if ((themes[7] ?? '').isNotEmpty) {
+      _drawTeaTable(canvas, outline, themes[7]!);
+    }
+    canvas.restore();
   }
 
   void _drawPlant(Canvas canvas, Paint outline, String theme) {
     final tp = _themeColors(theme, phase);
+    canvas.drawOval(
+      const Rect.fromLTWH(42, 260, 30, 9),
+      Paint()..color = const Color(0x304A3428),
+    );
     final pot = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(44, 240, 24, 22),
+      const Rect.fromLTWH(45, 240, 24, 24),
       const Radius.circular(8),
     );
     canvas.drawRRect(pot, Paint()..color = tp.secondary);
@@ -702,9 +1017,9 @@ class _RoomPainter extends CustomPainter {
       0.22,
     )!;
     for (final leafPt in [
-      const Offset(48, 232),
-      const Offset(56, 224),
-      const Offset(64, 232),
+      const Offset(49, 232),
+      const Offset(57, 224),
+      const Offset(65, 232),
     ]) {
       canvas.drawOval(
         Rect.fromCenter(center: leafPt, width: 14, height: 18),
@@ -719,29 +1034,343 @@ class _RoomPainter extends CustomPainter {
 
   void _drawTeaTable(Canvas canvas, Paint outline, String theme) {
     final tp = _themeColors(theme, phase);
+    canvas.drawOval(
+      const Rect.fromLTWH(180, 260, 72, 10),
+      Paint()..color = const Color(0x304A3428),
+    );
+    canvas.drawRect(
+      const Rect.fromLTWH(190, 248, 6, 16),
+      Paint()..color = tp.accent,
+    );
+    canvas.drawRect(const Rect.fromLTWH(190, 248, 6, 16), outline);
+    canvas.drawRect(
+      const Rect.fromLTWH(236, 248, 6, 16),
+      Paint()..color = tp.accent,
+    );
+    canvas.drawRect(const Rect.fromLTWH(236, 248, 6, 16), outline);
     final top = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(182, 242, 68, 14),
+      const Rect.fromLTWH(182, 236, 68, 13),
       const Radius.circular(4),
     );
     canvas.drawRRect(top, Paint()..color = tp.primary);
     canvas.drawRRect(top, outline);
-    canvas.drawRect(const Rect.fromLTWH(190, 256, 6, 12), Paint()..color = tp.accent);
-    canvas.drawRect(const Rect.fromLTWH(238, 256, 6, 12), Paint()..color = tp.accent);
-    canvas.drawCircle(
-      const Offset(234, 234),
-      9,
-      Paint()..color = KapiColors.coralMain,
-    );
-    canvas.drawCircle(const Offset(234, 234), 9, outline);
     canvas.drawRect(
-      const Rect.fromLTWH(198, 234, 10, 10),
+      const Rect.fromLTWH(198, 226, 10, 10),
       Paint()..color = KapiColors.creamPaper,
     );
-    canvas.drawRect(const Rect.fromLTWH(198, 234, 10, 10), outline);
+    canvas.drawRect(const Rect.fromLTWH(198, 226, 10, 10), outline);
+    canvas.drawRect(
+      const Rect.fromLTWH(228, 230, 8, 6),
+      Paint()..color = tp.accent,
+    );
+    canvas.drawRect(const Rect.fromLTWH(228, 230, 8, 6), outline);
+    canvas.drawOval(
+      const Rect.fromLTWH(222, 217, 20, 14),
+      Paint()..color = KapiColors.coralMain,
+    );
+    canvas.drawOval(const Rect.fromLTWH(222, 217, 20, 14), outline);
   }
 
   @override
-  bool shouldRepaint(covariant _RoomPainter old) {
-    return old.phase != phase || old.caseId != caseId || old.themes != themes;
+  bool shouldRepaint(covariant _FrontFurnitureOverlayPainter old) {
+    return old.phase != phase ||
+        old.themes != themes ||
+        old.companionY != companionY;
   }
+}
+
+class DecorItemThumbnail extends StatelessWidget {
+  final int slot;
+  final String themeKey;
+  final double size;
+
+  const DecorItemThumbnail({
+    super.key,
+    required this.slot,
+    required this.themeKey,
+    this.size = 58,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: Size(size, size),
+      painter: _DecorThumbPainter(slot: slot, themeKey: themeKey),
+    );
+  }
+}
+
+class _DecorThumbPainter extends CustomPainter {
+  final int slot;
+  final String themeKey;
+
+  const _DecorThumbPainter({required this.slot, required this.themeKey});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width / 64.0;
+    canvas.save();
+    canvas.scale(s, s);
+    final tp = _themeColors(themeKey, DayPhase.day);
+    final outline = Paint()
+      ..color = KapiColors.inkEspresso
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.4
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    switch (slot) {
+      case 1:
+        final pot = RRect.fromRectAndRadius(
+          const Rect.fromLTWH(20, 34, 24, 22),
+          const Radius.circular(8),
+        );
+        canvas.drawRRect(pot, Paint()..color = tp.secondary);
+        canvas.drawRRect(pot, outline);
+        final leafC = Color.lerp(const Color(0xFF7FA858), tp.accent, 0.2)!;
+        for (final pt in [
+          const Offset(24, 26),
+          const Offset(32, 18),
+          const Offset(40, 26),
+        ]) {
+          canvas.drawOval(
+            Rect.fromCenter(center: pt, width: 14, height: 18),
+            Paint()..color = leafC,
+          );
+          canvas.drawOval(
+            Rect.fromCenter(center: pt, width: 14, height: 18),
+            outline,
+          );
+        }
+        break;
+      case 2:
+        final cab = RRect.fromRectAndRadius(
+          const Rect.fromLTWH(12, 24, 40, 30),
+          const Radius.circular(5),
+        );
+        canvas.drawRRect(cab, Paint()..color = tp.primary);
+        canvas.drawRRect(cab, outline);
+        canvas.drawRect(
+          const Rect.fromLTWH(18, 12, 10, 12),
+          Paint()..color = tp.secondary,
+        );
+        canvas.drawRect(const Rect.fromLTWH(18, 12, 10, 12), outline);
+        canvas.drawRect(
+          const Rect.fromLTWH(28, 10, 9, 14),
+          Paint()..color = KapiColors.matchaLight,
+        );
+        canvas.drawRect(const Rect.fromLTWH(28, 10, 9, 14), outline);
+        break;
+      case 3:
+        canvas.drawLine(const Offset(32, 40), const Offset(32, 54), outline);
+        canvas.drawLine(const Offset(20, 54), const Offset(44, 54), outline);
+        final seat = RRect.fromRectAndRadius(
+          const Rect.fromLTWH(18, 36, 28, 7),
+          const Radius.circular(3),
+        );
+        canvas.drawRRect(seat, Paint()..color = tp.accent);
+        canvas.drawRRect(seat, outline);
+        final back = RRect.fromRectAndRadius(
+          const Rect.fromLTWH(20, 14, 24, 22),
+          const Radius.circular(7),
+        );
+        canvas.drawRRect(back, Paint()..color = tp.primary);
+        canvas.drawRRect(back, outline);
+        break;
+      case 4:
+        final mon = RRect.fromRectAndRadius(
+          const Rect.fromLTWH(14, 14, 36, 24),
+          const Radius.circular(4),
+        );
+        canvas.drawRRect(mon, Paint()..color = tp.accent);
+        canvas.drawRRect(mon, outline);
+        canvas.drawRect(
+          const Rect.fromLTWH(18, 18, 28, 16),
+          Paint()..color = tp.secondary,
+        );
+        canvas.drawLine(const Offset(32, 38), const Offset(32, 44), outline);
+        canvas.drawRect(
+          const Rect.fromLTWH(16, 46, 32, 7),
+          Paint()..color = KapiColors.creamPaper,
+        );
+        canvas.drawRect(const Rect.fromLTWH(16, 46, 32, 7), outline);
+        break;
+      case 5:
+        canvas.drawRect(
+          const Rect.fromLTWH(14, 30, 8, 22),
+          Paint()..color = tp.accent,
+        );
+        canvas.drawRect(const Rect.fromLTWH(14, 30, 8, 22), outline);
+        canvas.drawRect(
+          const Rect.fromLTWH(42, 30, 8, 22),
+          Paint()..color = tp.accent,
+        );
+        canvas.drawRect(const Rect.fromLTWH(42, 30, 8, 22), outline);
+        final top = RRect.fromRectAndRadius(
+          const Rect.fromLTWH(10, 20, 44, 12),
+          const Radius.circular(4),
+        );
+        canvas.drawRRect(top, Paint()..color = tp.primary);
+        canvas.drawRRect(top, outline);
+        break;
+      case 6:
+        final sofaBack = RRect.fromRectAndRadius(
+          const Rect.fromLTWH(12, 16, 40, 22),
+          const Radius.circular(10),
+        );
+        canvas.drawRRect(sofaBack, Paint()..color = tp.primary);
+        canvas.drawRRect(sofaBack, outline);
+        final sofaSeat = RRect.fromRectAndRadius(
+          const Rect.fromLTWH(8, 30, 48, 18),
+          const Radius.circular(8),
+        );
+        canvas.drawRRect(sofaSeat, Paint()..color = tp.secondary);
+        canvas.drawRRect(sofaSeat, outline);
+        canvas.drawCircle(
+          const Offset(38, 30),
+          6,
+          Paint()..color = KapiColors.yuzuGold,
+        );
+        canvas.drawCircle(const Offset(38, 30), 6, outline);
+        break;
+      case 7:
+        canvas.drawRect(
+          const Rect.fromLTWH(16, 38, 6, 16),
+          Paint()..color = tp.accent,
+        );
+        canvas.drawRect(const Rect.fromLTWH(16, 38, 6, 16), outline);
+        canvas.drawRect(
+          const Rect.fromLTWH(42, 38, 6, 16),
+          Paint()..color = tp.accent,
+        );
+        canvas.drawRect(const Rect.fromLTWH(42, 38, 6, 16), outline);
+        final tt = RRect.fromRectAndRadius(
+          const Rect.fromLTWH(10, 30, 44, 10),
+          const Radius.circular(4),
+        );
+        canvas.drawRRect(tt, Paint()..color = tp.primary);
+        canvas.drawRRect(tt, outline);
+        canvas.drawOval(
+          const Rect.fromLTWH(34, 16, 16, 12),
+          Paint()..color = KapiColors.coralMain,
+        );
+        canvas.drawOval(const Rect.fromLTWH(34, 16, 16, 12), outline);
+        canvas.drawRect(
+          const Rect.fromLTWH(16, 22, 9, 8),
+          Paint()..color = KapiColors.creamPaper,
+        );
+        canvas.drawRect(const Rect.fromLTWH(16, 22, 9, 8), outline);
+        break;
+      case 8:
+        final rug = Path()
+          ..moveTo(14, 22)
+          ..lineTo(50, 22)
+          ..lineTo(56, 46)
+          ..lineTo(8, 46)
+          ..close();
+        canvas.drawPath(rug, Paint()..color = tp.secondary);
+        canvas.drawPath(rug, outline);
+        final ring = Path()
+          ..moveTo(20, 27)
+          ..lineTo(44, 27)
+          ..lineTo(48, 41)
+          ..lineTo(16, 41)
+          ..close();
+        canvas.drawPath(
+          ring,
+          Paint()
+            ..color = tp.primary
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.4,
+        );
+        break;
+      case 9:
+        const art = Rect.fromLTWH(16, 12, 32, 40);
+        canvas.drawRect(art, Paint()..color = tp.secondary);
+        canvas.drawRect(art, outline);
+        canvas.drawCircle(
+          const Offset(32, 32),
+          9,
+          Paint()..color = tp.primary,
+        );
+        canvas.drawCircle(const Offset(32, 32), 9, outline);
+        break;
+      case 10:
+        const cal = Rect.fromLTWH(16, 12, 32, 40);
+        canvas.drawRect(cal, Paint()..color = KapiColors.creamPaper);
+        canvas.drawRect(
+          const Rect.fromLTWH(16, 12, 32, 12),
+          Paint()..color = tp.primary,
+        );
+        canvas.drawRect(cal, outline);
+        for (final gx in [24.0, 32.0, 40.0]) {
+          canvas.drawCircle(Offset(gx, 32), 2, Paint()..color = KapiColors.inkCocoa);
+          canvas.drawCircle(Offset(gx, 42), 2, Paint()..color = KapiColors.inkCocoa);
+        }
+        break;
+      case 11:
+        final pin = RRect.fromRectAndRadius(
+          const Rect.fromLTWH(10, 14, 44, 36),
+          const Radius.circular(5),
+        );
+        canvas.drawRRect(pin, Paint()..color = tp.primary);
+        canvas.drawRRect(pin, outline);
+        canvas.drawRect(
+          const Rect.fromLTWH(17, 22, 13, 15),
+          Paint()..color = KapiColors.yuzuGold,
+        );
+        canvas.drawRect(const Rect.fromLTWH(17, 22, 13, 15), outline);
+        canvas.drawRect(
+          const Rect.fromLTWH(34, 24, 12, 12),
+          Paint()..color = tp.secondary,
+        );
+        canvas.drawRect(const Rect.fromLTWH(34, 24, 12, 12), outline);
+        break;
+      case 12:
+        const w = Rect.fromLTWH(10, 14, 44, 36);
+        canvas.drawRect(w, Paint()..color = const Color(0xFF9ACCF1));
+        canvas.drawRect(w, outline);
+        canvas.drawLine(const Offset(32, 14), const Offset(32, 50), outline);
+        final cl = Path()
+          ..moveTo(10, 14)
+          ..lineTo(24, 14)
+          ..quadraticBezierTo(18, 32, 22, 50)
+          ..lineTo(10, 50)
+          ..close();
+        final cr = Path()
+          ..moveTo(54, 14)
+          ..lineTo(40, 14)
+          ..quadraticBezierTo(46, 32, 42, 50)
+          ..lineTo(54, 50)
+          ..close();
+        canvas.drawPath(cl, Paint()..color = tp.secondary);
+        canvas.drawPath(cl, outline);
+        canvas.drawPath(cr, Paint()..color = tp.secondary);
+        canvas.drawPath(cr, outline);
+        break;
+      default:
+        const back = Rect.fromLTWH(16, 12, 32, 24);
+        canvas.drawRect(back, Paint()..color = tp.secondary);
+        canvas.drawRect(back, outline);
+        final fl = Path()
+          ..moveTo(16, 36)
+          ..lineTo(48, 36)
+          ..lineTo(56, 54)
+          ..lineTo(8, 54)
+          ..close();
+        canvas.drawPath(fl, Paint()..color = tp.primary);
+        canvas.drawPath(fl, outline);
+        canvas.drawRect(
+          const Rect.fromLTWH(24, 17, 16, 12),
+          Paint()..color = Colors.white,
+        );
+        break;
+    }
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _DecorThumbPainter old) =>
+      old.slot != slot || old.themeKey != themeKey;
 }

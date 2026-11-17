@@ -354,7 +354,11 @@ class _DecorStudioModalState extends State<DecorStudioModal> {
             selected: selected,
             currency: item.currency,
             price: item.price,
-            previewIcon: _decorSwatch(item.themeKey),
+            previewIcon: DecorItemThumbnail(
+              slot: item.slot,
+              themeKey: item.themeKey,
+              size: 58,
+            ),
             onTap: () {
               ctrl.playTapFeedback();
               setState(() => _selectedDecorId = item.id);
@@ -383,8 +387,8 @@ class _DecorStudioModalState extends State<DecorStudioModal> {
             currency: item.currency,
             price: item.price,
             previewIcon: Container(
-              width: 54,
-              height: 54,
+              width: 56,
+              height: 56,
               decoration: BoxDecoration(
                 color: _swatchColor(item.themeKey),
                 borderRadius: BorderRadius.circular(12),
@@ -394,7 +398,13 @@ class _DecorStudioModalState extends State<DecorStudioModal> {
                 child: Container(
                   width: 34,
                   height: 36,
-                  color: KapiColors.creamPaper,
+                  decoration: BoxDecoration(
+                    color: KapiColors.creamPaper,
+                    border: Border.all(
+                      color: KapiColors.inkEspresso,
+                      width: 1.4,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -436,23 +446,6 @@ class _DecorStudioModalState extends State<DecorStudioModal> {
           },
         );
       },
-    );
-  }
-
-  Widget _decorSwatch(String themeKey) {
-    return Container(
-      width: 54,
-      height: 54,
-      decoration: BoxDecoration(
-        color: _swatchColor(themeKey),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: KapiColors.inkEspresso, width: 2),
-      ),
-      child: Icon(
-        Icons.chair_rounded,
-        color: KapiColors.inkEspresso,
-        size: 28,
-      ),
     );
   }
 

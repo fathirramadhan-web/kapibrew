@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'core/app_controller.dart';
 import 'core/theme.dart';
@@ -5,6 +6,7 @@ import 'screens/focus_active_screen.dart';
 import 'screens/focus_setup_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/onboarding_screen.dart';
+import 'widgets/capybara_painter.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -13,7 +15,8 @@ void main() {
 
 class KapibrewApp extends StatefulWidget {
   final AppController? controller;
-  const KapibrewApp({super.key, this.controller});
+  final bool skipSplash;
+  const KapibrewApp({super.key, this.controller, this.skipSplash = false});
 
   @override
   State<KapibrewApp> createState() => _KapibrewAppState();
@@ -22,14 +25,21 @@ class KapibrewApp extends StatefulWidget {
 class _KapibrewAppState extends State<KapibrewApp> {
   late final AppController _ctrl;
   late final bool _ownsController;
+  late bool _splashDone;
 
   @override
   void initState() {
     super.initState();
     _ownsController = widget.controller == null;
     _ctrl = widget.controller ?? AppController();
+    _splashDone = widget.skipSplash;
     if (!widget.controllerInitialized) {
       _ctrl.initialize();
+    }
+    if (!widget.skipSplash) {
+      Timer(const Duration(milliseconds: 1800), () {
+        if (mounted) setState(() => _splashDone = true);
+      });
     }
   }
 
@@ -50,13 +60,8 @@ class _KapibrewAppState extends State<KapibrewApp> {
       home: AnimatedBuilder(
         animation: _ctrl,
         builder: (context, _) {
-          if (!_ctrl.ready) {
-            return const Scaffold(
-              backgroundColor: KapiColors.creamPaper,
-              body: Center(
-                child: CircularProgressIndicator(color: KapiColors.matchaDeep),
-              ),
-            );
+          if (!_ctrl.ready || !_splashDone) {
+            return const _KapibrewLoadingSplash();
           }
 
           Widget screen;
@@ -73,7 +78,10 @@ class _KapibrewAppState extends State<KapibrewApp> {
 
           return Stack(
             children: [
-              screen,
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 360),
+                child: screen,
+              ),
               if (_ctrl.toastMessage != null)
                 Positioned(
                   top: 52,
@@ -112,6 +120,112 @@ class _KapibrewAppState extends State<KapibrewApp> {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _KapibrewLoadingSplash extends StatefulWidget {
+  const _KapibrewLoadingSplash();
+
+  @override
+  State<_KapibrewLoadingSplash> createState() => _KapibrewLoadingSplashState();
+}
+
+class _KapibrewLoadingSplashState extends State<_KapibrewLoadingSplash>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _prog;
+
+  @override
+  void initState() {
+    super.initState();
+    _prog = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1650),
+    )..forward();
+  }
+
+  @override
+  void dispose() {
+    _prog.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: KapiColors.creamPaper,
+      body: SafeArea(
+        child: SizedBox(
+          width: double.infinity,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 36),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const CapybaraCharacter(
+                  skinId: 'cocoa',
+                  pose: CapybaraPose.brew,
+                  size: 160,
+                ),
+                const SizedBox(height: 18),
+                const Text(
+                  'KAPIBREW',
+                  style: TextStyle(
+                    color: KapiColors.inkEspresso,
+                    fontSize: 28,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.8,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Brewing your cozy studio...',
+                  style: TextStyle(
+                    color: KapiColors.inkCocoa,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 26),
+                AnimatedBuilder(
+                  animation: _prog,
+                  builder: (_, __) {
+                    return Column(
+                      children: [
+                        Container(
+                          width: 220,
+                          height: 16,
+                          padding: const EdgeInsets.all(2.5),
+                          decoration: BoxDecoration(
+                            color: KapiColors.oatSurface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: KapiColors.inkEspresso,
+                              width: 2,
+                            ),
+                          ),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: FractionallySizedBox(
+                              widthFactor: _prog.value.clamp(0.08, 1.0),
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: KapiColors.matchaMain,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
