@@ -16,13 +16,44 @@ enum CapybaraPose {
   write,
 }
 
+enum _EarStyle { capyRound, pandaTufted, lopDrop }
+
+enum _HeadgearStyle {
+  sprout,
+  baristaBeret,
+  onsenTowelYuzu,
+  chefToque,
+  pandaCrest,
+  sakuraBow,
+}
+
+enum _TailStyle { none, ringedTail, cottonPuff }
+
+enum _ChestOutfit {
+  none,
+  cafeScarf,
+  onsenBand,
+  chefKerchiefApron,
+  knitScarf,
+  pastelCollar,
+}
+
 class _SkinPalette {
   final Color fur;
   final Color belly;
   final Color muzzle;
   final Color earInner;
   final Color sprout;
-  final bool hasYuzuCrown;
+  final Color pawColor;
+  final Color outfitMain;
+  final Color outfitAccent;
+  final _EarStyle earStyle;
+  final _HeadgearStyle headgear;
+  final _TailStyle tailStyle;
+  final _ChestOutfit chestOutfit;
+  final bool hasEyeMask;
+  final bool hasFreckles;
+  final bool hasBunnyNose;
 
   const _SkinPalette({
     required this.fur,
@@ -30,7 +61,16 @@ class _SkinPalette {
     required this.muzzle,
     required this.earInner,
     required this.sprout,
-    this.hasYuzuCrown = false,
+    required this.pawColor,
+    required this.outfitMain,
+    required this.outfitAccent,
+    required this.earStyle,
+    required this.headgear,
+    required this.tailStyle,
+    required this.chestOutfit,
+    this.hasEyeMask = false,
+    this.hasFreckles = false,
+    this.hasBunnyNose = false,
   });
 }
 
@@ -38,11 +78,19 @@ _SkinPalette _paletteForSkin(String skinId) {
   switch (skinId) {
     case 'matcha':
       return const _SkinPalette(
-        fur: Color(0xFFA0C585),
+        fur: Color(0xFF9AC27B),
         belly: Color(0xFFF6F0DF),
         muzzle: Color(0xFF6B8E54),
         earInner: Color(0xFFF2AEAC),
-        sprout: Color(0xFF6FA843),
+        sprout: Color(0xFF659E3D),
+        pawColor: Color(0xFF9AC27B),
+        outfitMain: Color(0xFFFAF3E2),
+        outfitAccent: Color(0xFF5D8743),
+        earStyle: _EarStyle.capyRound,
+        headgear: _HeadgearStyle.baristaBeret,
+        tailStyle: _TailStyle.none,
+        chestOutfit: _ChestOutfit.cafeScarf,
+        hasFreckles: true,
       );
     case 'yuzu_latte':
       return const _SkinPalette(
@@ -51,7 +99,60 @@ _SkinPalette _paletteForSkin(String skinId) {
         muzzle: Color(0xFFAD712C),
         earInner: Color(0xFFF5B29A),
         sprout: Color(0xFF83BC4C),
-        hasYuzuCrown: true,
+        pawColor: Color(0xFFE5AB57),
+        outfitMain: Color(0xFFFFFBF0),
+        outfitAccent: Color(0xFFF2AA3B),
+        earStyle: _EarStyle.capyRound,
+        headgear: _HeadgearStyle.onsenTowelYuzu,
+        tailStyle: _TailStyle.none,
+        chestOutfit: _ChestOutfit.onsenBand,
+      );
+    case 'croissant_chef':
+      return const _SkinPalette(
+        fur: Color(0xFFD19660),
+        belly: Color(0xFFFDF3DF),
+        muzzle: Color(0xFF966134),
+        earInner: Color(0xFFF4ADA0),
+        sprout: Color(0xFF88C351),
+        pawColor: Color(0xFFD19660),
+        outfitMain: Color(0xFFFFFCF5),
+        outfitAccent: Color(0xFFD9644A),
+        earStyle: _EarStyle.capyRound,
+        headgear: _HeadgearStyle.chefToque,
+        tailStyle: _TailStyle.none,
+        chestOutfit: _ChestOutfit.chefKerchiefApron,
+      );
+    case 'red_panda':
+      return const _SkinPalette(
+        fur: Color(0xFFC85F3B),
+        belly: Color(0xFFFFF3DF),
+        muzzle: Color(0xFFFFF3DF),
+        earInner: Color(0xFFFFF3DF),
+        sprout: Color(0xFF83BC4C),
+        pawColor: Color(0xFF4A3428),
+        outfitMain: Color(0xFFF9EED8),
+        outfitAccent: Color(0xFFD9695B),
+        earStyle: _EarStyle.pandaTufted,
+        headgear: _HeadgearStyle.pandaCrest,
+        tailStyle: _TailStyle.ringedTail,
+        chestOutfit: _ChestOutfit.knitScarf,
+        hasEyeMask: true,
+      );
+    case 'boba_bunny':
+      return const _SkinPalette(
+        fur: Color(0xFFF5DFD9),
+        belly: Color(0xFFFFF9F5),
+        muzzle: Color(0xFFEBC8C4),
+        earInner: Color(0xFFF3A4AE),
+        sprout: Color(0xFF88C351),
+        pawColor: Color(0xFFF5DFD9),
+        outfitMain: Color(0xFFF296A8),
+        outfitAccent: Color(0xFF93BA72),
+        earStyle: _EarStyle.lopDrop,
+        headgear: _HeadgearStyle.sakuraBow,
+        tailStyle: _TailStyle.cottonPuff,
+        chestOutfit: _ChestOutfit.pastelCollar,
+        hasBunnyNose: true,
       );
     default:
       return const _SkinPalette(
@@ -60,6 +161,13 @@ _SkinPalette _paletteForSkin(String skinId) {
         muzzle: Color(0xFF805036),
         earInner: Color(0xFFF2A49C),
         sprout: Color(0xFF88C351),
+        pawColor: Color(0xFFB37955),
+        outfitMain: Color(0xFFFBF7EE),
+        outfitAccent: Color(0xFF88C351),
+        earStyle: _EarStyle.capyRound,
+        headgear: _HeadgearStyle.sprout,
+        tailStyle: _TailStyle.none,
+        chestOutfit: _ChestOutfit.none,
       );
   }
 }
@@ -190,6 +298,9 @@ class _CapybaraPainter extends CustomPainter {
     final bellyPaint = Paint()..color = applyTint(pal.belly);
     final muzzlePaint = Paint()..color = applyTint(pal.muzzle);
     final earPaint = Paint()..color = applyTint(pal.earInner);
+    final pawPaint = Paint()..color = applyTint(pal.pawColor);
+    final outfitMainPaint = Paint()..color = applyTint(pal.outfitMain);
+    final outfitAccentPaint = Paint()..color = applyTint(pal.outfitAccent);
     final cheekPaint = Paint()..color = applyTint(const Color(0xFFF39395));
 
     final isWalking = pose == CapybaraPose.walk;
@@ -218,6 +329,8 @@ class _CapybaraPainter extends CustomPainter {
       _drawSparkles(canvas, t);
     }
 
+    _drawTail(canvas, pal, furPaint, bellyPaint, outline, t);
+
     final leftFootOffset = isWalking ? math.sin(t * math.pi * 2) * 5.0 : 0.0;
     final rightFootOffset = isWalking ? -math.sin(t * math.pi * 2) * 5.0 : 0.0;
     final leftFootX = 35.0 + (isWalking ? math.cos(t * math.pi * 2) * 3.0 : 0.0);
@@ -225,7 +338,7 @@ class _CapybaraPainter extends CustomPainter {
 
     canvas.drawOval(
       Rect.fromLTWH(leftFootX, 98 + leftFootOffset.clamp(-5.0, 2.0), 16, 10),
-      furPaint,
+      pawPaint,
     );
     canvas.drawOval(
       Rect.fromLTWH(leftFootX, 98 + leftFootOffset.clamp(-5.0, 2.0), 16, 10),
@@ -243,22 +356,182 @@ class _CapybaraPainter extends CustomPainter {
 
     canvas.drawOval(
       Rect.fromLTWH(rightFootX, 98 + rightFootOffset.clamp(-5.0, 2.0), 16, 10),
-      furPaint,
+      pawPaint,
     );
     canvas.drawOval(
       Rect.fromLTWH(rightFootX, 98 + rightFootOffset.clamp(-5.0, 2.0), 16, 10),
       outline,
     );
 
+    _drawChestOutfit(
+      canvas,
+      pal,
+      outfitMainPaint,
+      outfitAccentPaint,
+      outline,
+      hideBellyLayer: pose == CapybaraPose.brew,
+    );
+
     if (pose == CapybaraPose.brew) {
       _drawApron(canvas, outline);
+      if (pal.chestOutfit != _ChestOutfit.none &&
+          pal.chestOutfit != _ChestOutfit.onsenBand) {
+        _drawChestOutfit(
+          canvas,
+          pal,
+          outfitMainPaint,
+          outfitAccentPaint,
+          outline,
+          hideBellyLayer: true,
+        );
+      }
     }
 
-    _drawHead(canvas, pal, furPaint, muzzlePaint, earPaint, cheekPaint, outline);
-    _drawArmsAndProps(canvas, pal, furPaint, outline, t);
+    _drawHead(
+      canvas,
+      pal,
+      furPaint,
+      muzzlePaint,
+      earPaint,
+      cheekPaint,
+      outfitMainPaint,
+      outfitAccentPaint,
+      applyTint,
+      outline,
+    );
+    _drawArmsAndProps(canvas, pal, pawPaint, outline, t);
 
     canvas.restore();
     canvas.restore();
+  }
+
+  void _drawTail(
+    Canvas canvas,
+    _SkinPalette pal,
+    Paint furPaint,
+    Paint bellyPaint,
+    Paint outline,
+    double t,
+  ) {
+    if (pal.tailStyle == _TailStyle.ringedTail) {
+      final wag = math.sin(t * math.pi * 2) * 0.1;
+      canvas.save();
+      canvas.translate(34, 92);
+      canvas.rotate(wag);
+      final tailPath = Path()
+        ..moveTo(0, -4)
+        ..quadraticBezierTo(-22, -16, -26, -2)
+        ..quadraticBezierTo(-27, 12, -10, 12)
+        ..quadraticBezierTo(-2, 11, 2, 4)
+        ..close();
+      canvas.drawPath(tailPath, furPaint);
+      canvas.save();
+      canvas.clipPath(tailPath);
+      final ringPaint = Paint()..color = KapiColors.inkEspresso;
+      canvas.drawRect(const Rect.fromLTWH(-18, -16, 5, 32), ringPaint);
+      canvas.drawRect(const Rect.fromLTWH(-28, -16, 6, 32), bellyPaint);
+      canvas.restore();
+      canvas.drawPath(tailPath, outline);
+      canvas.restore();
+    } else if (pal.tailStyle == _TailStyle.cottonPuff) {
+      canvas.drawCircle(const Offset(27, 92), 7.5, bellyPaint);
+      canvas.drawCircle(const Offset(27, 92), 7.5, outline);
+    }
+  }
+
+  void _drawChestOutfit(
+    Canvas canvas,
+    _SkinPalette pal,
+    Paint mainPaint,
+    Paint accentPaint,
+    Paint outline, {
+    required bool hideBellyLayer,
+  }) {
+    switch (pal.chestOutfit) {
+      case _ChestOutfit.none:
+        return;
+      case _ChestOutfit.cafeScarf:
+        final scarf = Path()
+          ..moveTo(42, 67)
+          ..lineTo(78, 67)
+          ..lineTo(60, 82)
+          ..close();
+        canvas.drawPath(scarf, accentPaint);
+        canvas.drawPath(scarf, outline);
+        canvas.drawCircle(const Offset(60, 72), 3.2, mainPaint);
+        canvas.drawCircle(const Offset(60, 72), 3.2, outline);
+        return;
+      case _ChestOutfit.onsenBand:
+        if (hideBellyLayer) return;
+        final band = RRect.fromRectAndRadius(
+          const Rect.fromLTWH(34, 78, 52, 18),
+          const Radius.circular(8),
+        );
+        canvas.drawRRect(band, mainPaint);
+        canvas.drawRect(const Rect.fromLTWH(36, 84, 48, 5), accentPaint);
+        canvas.drawRRect(band, outline);
+        return;
+      case _ChestOutfit.chefKerchiefApron:
+        if (!hideBellyLayer) {
+          final apron = Path()
+            ..moveTo(41, 74)
+            ..lineTo(79, 74)
+            ..lineTo(82, 98)
+            ..quadraticBezierTo(60, 103, 38, 98)
+            ..close();
+          canvas.drawPath(apron, mainPaint);
+          canvas.drawPath(apron, outline);
+          canvas.drawLine(const Offset(53, 76), const Offset(53, 98), outline);
+          canvas.drawLine(const Offset(67, 76), const Offset(67, 98), outline);
+        }
+        final kerchief = Path()
+          ..moveTo(43, 66)
+          ..lineTo(77, 66)
+          ..lineTo(66, 75)
+          ..lineTo(54, 75)
+          ..close();
+        canvas.drawPath(kerchief, accentPaint);
+        canvas.drawPath(kerchief, outline);
+        final knot = RRect.fromRectAndRadius(
+          const Rect.fromLTWH(56, 68, 8, 8),
+          const Radius.circular(3),
+        );
+        canvas.drawRRect(knot, accentPaint);
+        canvas.drawRRect(knot, outline);
+        return;
+      case _ChestOutfit.knitScarf:
+        final scarfBand = RRect.fromRectAndRadius(
+          const Rect.fromLTWH(38, 63, 44, 10),
+          const Radius.circular(5),
+        );
+        final tailEnd = RRect.fromRectAndRadius(
+          const Rect.fromLTWH(42, 69, 10, 15),
+          const Radius.circular(4),
+        );
+        canvas.drawRRect(tailEnd, accentPaint);
+        canvas.drawRRect(tailEnd, outline);
+        canvas.drawRRect(scarfBand, mainPaint);
+        canvas.drawRRect(scarfBand, outline);
+        return;
+      case _ChestOutfit.pastelCollar:
+        final leftLeaf = Path()
+          ..moveTo(60, 68)
+          ..quadraticBezierTo(47, 63, 41, 72)
+          ..quadraticBezierTo(50, 79, 60, 71)
+          ..close();
+        final rightLeaf = Path()
+          ..moveTo(60, 68)
+          ..quadraticBezierTo(73, 63, 79, 72)
+          ..quadraticBezierTo(70, 79, 60, 71)
+          ..close();
+        canvas.drawPath(leftLeaf, mainPaint);
+        canvas.drawPath(leftLeaf, outline);
+        canvas.drawPath(rightLeaf, mainPaint);
+        canvas.drawPath(rightLeaf, outline);
+        canvas.drawCircle(const Offset(60, 71), 3.4, accentPaint);
+        canvas.drawCircle(const Offset(60, 71), 3.4, outline);
+        return;
+    }
   }
 
   void _drawApron(Canvas canvas, Paint outline) {
@@ -286,15 +559,12 @@ class _CapybaraPainter extends CustomPainter {
     Paint muzzlePaint,
     Paint earPaint,
     Paint cheekPaint,
+    Paint outfitMainPaint,
+    Paint outfitAccentPaint,
+    Color Function(Color) applyTint,
     Paint outline,
   ) {
-    canvas.drawOval(const Rect.fromLTWH(28, 22, 16, 17), furPaint);
-    canvas.drawOval(const Rect.fromLTWH(28, 22, 16, 17), outline);
-    canvas.drawOval(const Rect.fromLTWH(32, 26, 8, 9), earPaint);
-
-    canvas.drawOval(const Rect.fromLTWH(76, 22, 16, 17), furPaint);
-    canvas.drawOval(const Rect.fromLTWH(76, 22, 16, 17), outline);
-    canvas.drawOval(const Rect.fromLTWH(80, 26, 8, 9), earPaint);
+    _drawEars(canvas, pal, furPaint, earPaint, applyTint, outline);
 
     final headRect = RRect.fromRectAndCorners(
       const Rect.fromLTWH(27, 24, 66, 50),
@@ -307,6 +577,36 @@ class _CapybaraPainter extends CustomPainter {
     canvas.drawRRect(headRect, outline);
 
     final muzzleShift = pose == CapybaraPose.walk ? 4.0 : 0.0;
+
+    if (pal.hasEyeMask) {
+      final creamPatch = Paint()..color = applyTint(const Color(0xFFFFF4E0));
+      final maskDark = Paint()..color = applyTint(const Color(0xFF4A3428));
+      canvas.drawOval(
+        Rect.fromLTWH(29 + muzzleShift * 0.4, 48, 17, 15),
+        creamPatch,
+      );
+      canvas.drawOval(
+        Rect.fromLTWH(74 + muzzleShift * 0.4, 48, 17, 15),
+        creamPatch,
+      );
+      canvas.drawOval(
+        Rect.fromLTWH(34 + muzzleShift * 0.6, 38, 13, 14),
+        maskDark,
+      );
+      canvas.drawOval(
+        Rect.fromLTWH(73 + muzzleShift * 0.6, 38, 13, 14),
+        maskDark,
+      );
+      canvas.drawOval(
+        Rect.fromLTWH(34 + muzzleShift * 0.6, 31, 12, 6),
+        creamPatch,
+      );
+      canvas.drawOval(
+        Rect.fromLTWH(74 + muzzleShift * 0.6, 31, 12, 6),
+        creamPatch,
+      );
+    }
+
     final muzRect = RRect.fromRectAndRadius(
       Rect.fromLTWH(43 + muzzleShift, 44, 34, 24),
       const Radius.circular(14),
@@ -316,8 +616,25 @@ class _CapybaraPainter extends CustomPainter {
     canvas.drawOval(Rect.fromLTWH(32 + muzzleShift * 0.5, 50, 12, 7), cheekPaint);
     canvas.drawOval(Rect.fromLTWH(76 + muzzleShift * 0.5, 50, 12, 7), cheekPaint);
 
+    if (pal.hasFreckles) {
+      final frecklePaint = Paint()..color = applyTint(const Color(0xFF8C5A3C));
+      for (final pt in [
+        Offset(35 + muzzleShift * 0.5, 57),
+        Offset(39 + muzzleShift * 0.5, 59),
+        Offset(42 + muzzleShift * 0.5, 56),
+        Offset(78 + muzzleShift * 0.5, 56),
+        Offset(81 + muzzleShift * 0.5, 59),
+        Offset(85 + muzzleShift * 0.5, 57),
+      ]) {
+        canvas.drawCircle(pt, 1.1, frecklePaint);
+      }
+    }
+
+    final eyeColor = pal.hasEyeMask
+        ? applyTint(const Color(0xFFFFF8EC))
+        : KapiColors.inkEspresso;
     final eyePaint = Paint()
-      ..color = KapiColors.inkEspresso
+      ..color = eyeColor
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.6
       ..strokeCap = StrokeCap.round;
@@ -360,74 +677,286 @@ class _CapybaraPainter extends CustomPainter {
       canvas.drawCircle(
         Offset(40 + muzzleShift * 0.6, 42),
         2.8,
-        Paint()..color = KapiColors.inkEspresso,
+        Paint()..color = eyeColor,
       );
       canvas.drawCircle(
         Offset(80 + muzzleShift * 0.6, 42),
         2.8,
-        Paint()..color = KapiColors.inkEspresso,
+        Paint()..color = eyeColor,
       );
     }
 
-    canvas.drawLine(
-      Offset(55 + muzzleShift, 50),
-      Offset(58 + muzzleShift, 52),
-      eyePaint,
-    );
-    canvas.drawLine(
-      Offset(65 + muzzleShift, 50),
-      Offset(62 + muzzleShift, 52),
-      eyePaint,
-    );
-    canvas.drawLine(
-      Offset(60 + muzzleShift, 53),
-      Offset(60 + muzzleShift, 59),
-      eyePaint,
-    );
+    final mouthPaint = Paint()
+      ..color = KapiColors.inkEspresso
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.6
+      ..strokeCap = StrokeCap.round;
+
+    if (pal.hasBunnyNose) {
+      final nose = Path()
+        ..moveTo(56 + muzzleShift, 49)
+        ..lineTo(64 + muzzleShift, 49)
+        ..lineTo(60 + muzzleShift, 54)
+        ..close();
+      final thinMouthPaint = Paint()
+        ..color = KapiColors.inkEspresso
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.0
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round;
+      canvas.drawPath(nose, Paint()..color = applyTint(const Color(0xFFF07B93)));
+      canvas.drawPath(nose, thinMouthPaint);
+      canvas.drawLine(
+        Offset(60 + muzzleShift, 54),
+        Offset(60 + muzzleShift, 59),
+        mouthPaint,
+      );
+    } else {
+      canvas.drawLine(
+        Offset(55 + muzzleShift, 50),
+        Offset(58 + muzzleShift, 52),
+        mouthPaint,
+      );
+      canvas.drawLine(
+        Offset(65 + muzzleShift, 50),
+        Offset(62 + muzzleShift, 52),
+        mouthPaint,
+      );
+      canvas.drawLine(
+        Offset(60 + muzzleShift, 53),
+        Offset(60 + muzzleShift, 59),
+        mouthPaint,
+      );
+    }
     canvas.drawArc(
       Rect.fromLTWH(51 + muzzleShift, 56, 9, 6),
       0,
       math.pi,
       false,
-      eyePaint,
+      mouthPaint,
     );
     canvas.drawArc(
       Rect.fromLTWH(60 + muzzleShift, 56, 9, 6),
       0,
       math.pi,
       false,
-      eyePaint,
+      mouthPaint,
     );
 
+    _drawHeadgear(
+      canvas,
+      pal,
+      outfitMainPaint,
+      outfitAccentPaint,
+      applyTint,
+      outline,
+    );
+  }
+
+  void _drawEars(
+    Canvas canvas,
+    _SkinPalette pal,
+    Paint furPaint,
+    Paint earPaint,
+    Color Function(Color) applyTint,
+    Paint outline,
+  ) {
+    switch (pal.earStyle) {
+      case _EarStyle.capyRound:
+        canvas.drawOval(const Rect.fromLTWH(28, 22, 16, 17), furPaint);
+        canvas.drawOval(const Rect.fromLTWH(28, 22, 16, 17), outline);
+        canvas.drawOval(const Rect.fromLTWH(32, 26, 8, 9), earPaint);
+
+        canvas.drawOval(const Rect.fromLTWH(76, 22, 16, 17), furPaint);
+        canvas.drawOval(const Rect.fromLTWH(76, 22, 16, 17), outline);
+        canvas.drawOval(const Rect.fromLTWH(80, 26, 8, 9), earPaint);
+        return;
+      case _EarStyle.pandaTufted:
+        final earBack = Paint()..color = applyTint(const Color(0xFF4A3428));
+        final earL = Path()
+          ..moveTo(27, 36)
+          ..lineTo(25, 13)
+          ..lineTo(44, 26)
+          ..close();
+        final earR = Path()
+          ..moveTo(93, 36)
+          ..lineTo(95, 13)
+          ..lineTo(76, 26)
+          ..close();
+        canvas.drawPath(earL, earBack);
+        canvas.drawPath(earR, earBack);
+        canvas.drawPath(
+          Path()
+            ..moveTo(29, 32)
+            ..lineTo(28, 18)
+            ..lineTo(39, 26)
+            ..close(),
+          earPaint,
+        );
+        canvas.drawPath(
+          Path()
+            ..moveTo(91, 32)
+            ..lineTo(92, 18)
+            ..lineTo(81, 26)
+            ..close(),
+          earPaint,
+        );
+        canvas.drawPath(earL, outline);
+        canvas.drawPath(earR, outline);
+        return;
+      case _EarStyle.lopDrop:
+        canvas.save();
+        canvas.translate(29, 32);
+        canvas.rotate(0.24);
+        final lopL = RRect.fromRectAndRadius(
+          const Rect.fromLTWH(-12, -2, 17, 34),
+          const Radius.circular(9),
+        );
+        canvas.drawRRect(lopL, furPaint);
+        canvas.drawOval(const Rect.fromLTWH(-9, 10, 10, 18), earPaint);
+        canvas.drawRRect(lopL, outline);
+        canvas.restore();
+
+        canvas.save();
+        canvas.translate(91, 32);
+        canvas.rotate(-0.24);
+        final lopR = RRect.fromRectAndRadius(
+          const Rect.fromLTWH(-5, -2, 17, 34),
+          const Radius.circular(9),
+        );
+        canvas.drawRRect(lopR, furPaint);
+        canvas.drawOval(const Rect.fromLTWH(-1, 10, 10, 18), earPaint);
+        canvas.drawRRect(lopR, outline);
+        canvas.restore();
+        return;
+    }
+  }
+
+  void _drawHeadgear(
+    Canvas canvas,
+    _SkinPalette pal,
+    Paint mainPaint,
+    Paint accentPaint,
+    Color Function(Color) applyTint,
+    Paint outline,
+  ) {
     final sway = math.sin(t * math.pi * 2) * 2.2;
-    if (pal.hasYuzuCrown) {
-      const yuzuRect = Rect.fromLTWH(51, 10, 18, 15);
-      canvas.drawOval(yuzuRect, Paint()..color = KapiColors.yuzuGold);
-      canvas.drawOval(yuzuRect, outline);
-      final leaf = Path()
-        ..moveTo(60, 11)
-        ..quadraticBezierTo(68, 4, 71, 10)
-        ..quadraticBezierTo(64, 14, 60, 11);
-      canvas.drawPath(leaf, Paint()..color = pal.sprout);
-      canvas.drawPath(leaf, outline);
-    } else {
-      final stem = Path()
-        ..moveTo(60, 24)
-        ..quadraticBezierTo(61 + sway * 0.4, 15, 60 + sway, 12);
-      canvas.drawPath(stem, outline);
-      final leafL = Path()
-        ..moveTo(60 + sway, 14)
-        ..quadraticBezierTo(47 + sway, 7, 50 + sway, 16)
-        ..quadraticBezierTo(56 + sway, 18, 60 + sway, 14);
-      final leafR = Path()
-        ..moveTo(60 + sway, 14)
-        ..quadraticBezierTo(73 + sway, 7, 70 + sway, 16)
-        ..quadraticBezierTo(64 + sway, 18, 60 + sway, 14);
-      final leafPaint = Paint()..color = pal.sprout;
-      canvas.drawPath(leafL, leafPaint);
-      canvas.drawPath(leafL, outline);
-      canvas.drawPath(leafR, leafPaint);
-      canvas.drawPath(leafR, outline);
+    switch (pal.headgear) {
+      case _HeadgearStyle.sprout:
+        final stem = Path()
+          ..moveTo(60, 24)
+          ..quadraticBezierTo(61 + sway * 0.4, 15, 60 + sway, 12);
+        canvas.drawPath(stem, outline);
+        final leafL = Path()
+          ..moveTo(60 + sway, 14)
+          ..quadraticBezierTo(47 + sway, 7, 50 + sway, 16)
+          ..quadraticBezierTo(56 + sway, 18, 60 + sway, 14);
+        final leafR = Path()
+          ..moveTo(60 + sway, 14)
+          ..quadraticBezierTo(73 + sway, 7, 70 + sway, 16)
+          ..quadraticBezierTo(64 + sway, 18, 60 + sway, 14);
+        final leafPaint = Paint()..color = pal.sprout;
+        canvas.drawPath(leafL, leafPaint);
+        canvas.drawPath(leafL, outline);
+        canvas.drawPath(leafR, leafPaint);
+        canvas.drawPath(leafR, outline);
+        return;
+      case _HeadgearStyle.baristaBeret:
+        canvas.save();
+        canvas.translate(60, 22);
+        canvas.rotate(-0.14);
+        canvas.drawLine(const Offset(0, -10), const Offset(0, -15), outline);
+        final beret = RRect.fromRectAndCorners(
+          const Rect.fromLTWH(-22, -11, 44, 15),
+          topLeft: const Radius.circular(14),
+          topRight: const Radius.circular(14),
+          bottomLeft: const Radius.circular(5),
+          bottomRight: const Radius.circular(5),
+        );
+        canvas.drawRRect(beret, mainPaint);
+        canvas.drawRRect(beret, outline);
+        final brim = RRect.fromRectAndRadius(
+          const Rect.fromLTWH(-18, 1, 36, 5),
+          const Radius.circular(3),
+        );
+        canvas.drawRRect(brim, accentPaint);
+        canvas.drawRRect(brim, outline);
+        canvas.drawOval(const Rect.fromLTWH(5, -7, 8, 5), accentPaint);
+        canvas.restore();
+        return;
+      case _HeadgearStyle.onsenTowelYuzu:
+        final thinOutline = Paint()
+          ..color = KapiColors.inkEspresso
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6
+          ..strokeCap = StrokeCap.round;
+        final towel = RRect.fromRectAndRadius(
+          const Rect.fromLTWH(44, 17, 32, 10),
+          const Radius.circular(4),
+        );
+        canvas.drawRRect(towel, mainPaint);
+        canvas.drawLine(const Offset(45, 22), const Offset(75, 22), thinOutline);
+        canvas.drawRRect(towel, outline);
+        const yuzuRect = Rect.fromLTWH(51, 4, 18, 15);
+        canvas.drawOval(yuzuRect, Paint()..color = KapiColors.yuzuGold);
+        canvas.drawOval(yuzuRect, outline);
+        final leaf = Path()
+          ..moveTo(60, 6)
+          ..quadraticBezierTo(68, 0, 71, 6)
+          ..quadraticBezierTo(64, 9, 60, 6);
+        canvas.drawPath(leaf, Paint()..color = pal.sprout);
+        canvas.drawPath(leaf, outline);
+        return;
+      case _HeadgearStyle.chefToque:
+        final pleatPaint = Paint()
+          ..color = KapiColors.inkEspresso
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6
+          ..strokeCap = StrokeCap.round;
+        final crown = Path()
+          ..moveTo(42, 18)
+          ..quadraticBezierTo(34, 6, 48, 8)
+          ..quadraticBezierTo(60, 0, 72, 8)
+          ..quadraticBezierTo(86, 6, 78, 18)
+          ..close();
+        canvas.drawPath(crown, mainPaint);
+        canvas.drawPath(crown, outline);
+        final band = RRect.fromRectAndRadius(
+          const Rect.fromLTWH(41, 16, 38, 10),
+          const Radius.circular(3),
+        );
+        canvas.drawRRect(band, mainPaint);
+        canvas.drawLine(const Offset(51, 17), const Offset(51, 25), pleatPaint);
+        canvas.drawLine(const Offset(60, 17), const Offset(60, 25), pleatPaint);
+        canvas.drawLine(const Offset(69, 17), const Offset(69, 25), pleatPaint);
+        canvas.drawRRect(band, outline);
+        return;
+      case _HeadgearStyle.pandaCrest:
+        final leaf = Path()
+          ..moveTo(60 + sway * 0.5, 23)
+          ..quadraticBezierTo(52 + sway, 10, 62 + sway, 11)
+          ..quadraticBezierTo(67 + sway, 17, 60 + sway * 0.5, 23);
+        canvas.drawPath(leaf, Paint()..color = pal.sprout);
+        canvas.drawPath(leaf, outline);
+        return;
+      case _HeadgearStyle.sakuraBow:
+        final wingL = Path()
+          ..moveTo(60, 22)
+          ..quadraticBezierTo(44, 11, 42, 22)
+          ..quadraticBezierTo(46, 29, 60, 23)
+          ..close();
+        final wingR = Path()
+          ..moveTo(60, 22)
+          ..quadraticBezierTo(76, 11, 78, 22)
+          ..quadraticBezierTo(74, 29, 60, 23)
+          ..close();
+        canvas.drawPath(wingL, mainPaint);
+        canvas.drawPath(wingL, outline);
+        canvas.drawPath(wingR, mainPaint);
+        canvas.drawPath(wingR, outline);
+        canvas.drawCircle(const Offset(60, 22), 4.5, mainPaint);
+        canvas.drawCircle(const Offset(60, 22), 4.5, outline);
+        return;
     }
   }
 

@@ -528,4 +528,26 @@ mod tests {
         assert_eq!(restored.leaves, 320);
         assert!(validate_and_import_json("{bad}").is_err());
     }
+
+    #[test]
+    fn test_case_and_companion_variants() {
+        let mut st = new_default_state("2026-10-27");
+        st.leaves = 1000;
+        st.yuzu = 200;
+        let snap = catalog_snapshot();
+        assert_eq!(snap.case_styles.len(), 6);
+        assert_eq!(snap.companion_skins.len(), 6);
+
+        assert!(buy_or_equip_case(&mut st, "yuzu_arcade").is_ok());
+        assert_eq!(st.active_case, "yuzu_arcade");
+        assert!(buy_or_equip_case(&mut st, "kapi_cottage").is_ok());
+        assert_eq!(st.active_case, "kapi_cottage");
+
+        assert!(buy_or_equip_skin(&mut st, "croissant_chef").is_ok());
+        assert_eq!(st.active_skin, "croissant_chef");
+        assert!(buy_or_equip_skin(&mut st, "red_panda").is_ok());
+        assert_eq!(st.active_skin, "red_panda");
+        assert!(buy_or_equip_skin(&mut st, "boba_bunny").is_ok());
+        assert_eq!(st.active_skin, "boba_bunny");
+    }
 }

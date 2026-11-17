@@ -71,24 +71,38 @@ pub fn default_case_styles() -> Vec<CaseStyle> {
         },
         CaseStyle {
             id: "sakura_blush".into(),
-            name: "Sakura Blush".into(),
+            name: "Sakura Cafe".into(),
             theme_key: "sakura".into(),
             currency: CurrencyKind::Leaves,
             price: 160,
         },
         CaseStyle {
             id: "matcha_moss".into(),
-            name: "Matcha Moss".into(),
+            name: "Matcha Greenhouse".into(),
             theme_key: "matcha".into(),
             currency: CurrencyKind::Leaves,
             price: 180,
         },
         CaseStyle {
             id: "espresso_walnut".into(),
-            name: "Espresso Walnut".into(),
+            name: "Retro Studio".into(),
             theme_key: "espresso".into(),
             currency: CurrencyKind::Yuzu,
             price: 25,
+        },
+        CaseStyle {
+            id: "yuzu_arcade".into(),
+            name: "Yuzu Game Cube".into(),
+            theme_key: "yuzu".into(),
+            currency: CurrencyKind::Leaves,
+            price: 210,
+        },
+        CaseStyle {
+            id: "kapi_cottage".into(),
+            name: "Capybara Hut".into(),
+            theme_key: "oat".into(),
+            currency: CurrencyKind::Yuzu,
+            price: 32,
         },
     ]
 }
@@ -97,24 +111,45 @@ pub fn default_companion_skins() -> Vec<CompanionSkin> {
     vec![
         CompanionSkin {
             id: "cocoa".into(),
-            name: "Cocoa Capy".into(),
+            name: "Cocoa Kapi".into(),
             theme_key: "cocoa".into(),
             currency: CurrencyKind::Leaves,
             price: 0,
         },
         CompanionSkin {
             id: "matcha".into(),
-            name: "Matcha Capy".into(),
+            name: "Barista Matcha".into(),
             theme_key: "matcha".into(),
             currency: CurrencyKind::Leaves,
-            price: 220,
+            price: 200,
         },
         CompanionSkin {
             id: "yuzu_latte".into(),
-            name: "Yuzu Latte Capy".into(),
+            name: "Onsen Yuzu".into(),
             theme_key: "yuzu".into(),
             currency: CurrencyKind::Yuzu,
-            price: 30,
+            price: 24,
+        },
+        CompanionSkin {
+            id: "croissant_chef".into(),
+            name: "Chef Croissant".into(),
+            theme_key: "croissant_chef".into(),
+            currency: CurrencyKind::Leaves,
+            price: 240,
+        },
+        CompanionSkin {
+            id: "red_panda".into(),
+            name: "Aka Panda".into(),
+            theme_key: "red_panda".into(),
+            currency: CurrencyKind::Yuzu,
+            price: 28,
+        },
+        CompanionSkin {
+            id: "boba_bunny".into(),
+            name: "Sakura Bunny".into(),
+            theme_key: "boba_bunny".into(),
+            currency: CurrencyKind::Leaves,
+            price: 260,
         },
     ]
 }

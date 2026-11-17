@@ -119,6 +119,14 @@ void main() {
     expect(find.byType(DecorStudioModal), findsOneWidget);
     expect(find.byType(DecorItemThumbnail), findsWidgets);
     expect(find.byIcon(Icons.chair_rounded), findsNothing);
+    await tester.tap(find.text('Case'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byType(CaseStyleThumbnail), findsWidgets);
+    await tester.tap(find.text('Companions'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byType(CapybaraCharacter), findsWidgets);
     Navigator.of(tester.element(find.byType(DecorStudioModal))).pop();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 450));
@@ -165,27 +173,96 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: Wrap(
-            children: [
-              for (int slot = 1; slot <= 13; slot++)
-                DecorItemThumbnail(slot: slot, themeKey: 'oat'),
-              for (final pose in CapybaraPose.values)
-                CapybaraCharacter(
-                  skinId: 'cocoa',
-                  pose: pose,
-                  size: 64,
-                  facingLeft: pose == CapybaraPose.walk,
-                ),
-            ],
+          body: SingleChildScrollView(
+            child: Wrap(
+              children: [
+                for (int slot = 1; slot <= 13; slot++)
+                  DecorItemThumbnail(slot: slot, themeKey: 'oat'),
+                for (final cid in const [
+                  'natural_bamboo',
+                  'sakura_blush',
+                  'matcha_moss',
+                  'espresso_walnut',
+                  'yuzu_arcade',
+                  'kapi_cottage',
+                ])
+                  CaseStyleThumbnail(caseId: cid),
+                for (final sid in const [
+                  'cocoa',
+                  'matcha',
+                  'yuzu_latte',
+                  'croissant_chef',
+                  'red_panda',
+                  'boba_bunny',
+                ])
+                  CapybaraCharacter(
+                    skinId: sid,
+                    pose: CapybaraPose.idle,
+                    size: 62,
+                    animate: false,
+                  ),
+                for (final pose in CapybaraPose.values)
+                  CapybaraCharacter(
+                    skinId: 'red_panda',
+                    pose: pose,
+                    size: 64,
+                    facingLeft: pose == CapybaraPose.walk,
+                  ),
+              ],
+            ),
           ),
         ),
       ),
     );
     await tester.pump(const Duration(milliseconds: 250));
     expect(find.byType(DecorItemThumbnail), findsNWidgets(13));
+    expect(find.byType(CaseStyleThumbnail), findsNWidgets(6));
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
+    ctrl.dispose();
+    tmp.deleteSync(recursive: true);
+  });
+
+  test('Catalog exposes 6 cases and 6 companions purchasable via Rust FFI', () {
+    final tmp = Directory.systemTemp.createTempSync('kapibrew_variants_');
+    final ctrl = AppController(
+      nativeBridge: _StubNative(),
+      audioEngine: _SilentAudio(),
+    );
+    ctrl.rust.init('${tmp.path}/state.json', '2026-10-27');
+    final snap = ctrl.rust.getCatalog();
+    expect(snap.caseStyles.length, 6);
+    expect(snap.companionSkins.length, 6);
+    expect(
+      snap.caseStyles.map((c) => c.id),
+      containsAll(['yuzu_arcade', 'kapi_cottage']),
+    );
+    expect(
+      snap.companionSkins.map((s) => s.id),
+      containsAll(['croissant_chef', 'red_panda', 'boba_bunny']),
+    );
+
+    for (var i = 0; i < 6; i++) {
+      ctrl.rust.recordSession(
+        startedAtMs: i * 10000000,
+        endedAtMs: i * 10000000 + 4500000,
+        dateKey: '2026-10-27',
+        hour: 10,
+        mode: TimerMode.countDown,
+        targetSec: 4500,
+        actualSec: 4500,
+        completed: true,
+      );
+      ctrl.rust.shipTray();
+    }
+    var st = ctrl.rust.buyOrEquipCase('yuzu_arcade');
+    expect(st.activeCase, 'yuzu_arcade');
+    st = ctrl.rust.buyOrEquipSkin('croissant_chef');
+    expect(st.activeSkin, 'croissant_chef');
+    st = ctrl.rust.buyOrEquipSkin('red_panda');
+    expect(st.activeSkin, 'red_panda');
+
     ctrl.dispose();
     tmp.deleteSync(recursive: true);
   });

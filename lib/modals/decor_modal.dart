@@ -386,27 +386,9 @@ class _DecorStudioModalState extends State<DecorStudioModal> {
             selected: selected,
             currency: item.currency,
             price: item.price,
-            previewIcon: Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: _swatchColor(item.themeKey),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: KapiColors.inkEspresso, width: 2.2),
-              ),
-              child: Center(
-                child: Container(
-                  width: 34,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: KapiColors.creamPaper,
-                    border: Border.all(
-                      color: KapiColors.inkEspresso,
-                      width: 1.4,
-                    ),
-                  ),
-                ),
-              ),
+            previewIcon: CaseStyleThumbnail(
+              caseId: item.id,
+              size: 58,
             ),
             onTap: () {
               ctrl.playTapFeedback();
@@ -449,17 +431,6 @@ class _DecorStudioModalState extends State<DecorStudioModal> {
     );
   }
 
-  Color _swatchColor(String key) {
-    return switch (key) {
-      'matcha' => KapiColors.matchaLight,
-      'blueberry' => const Color(0xFF9DB8E6),
-      'yuzu' => KapiColors.yuzuGold,
-      'sakura' => const Color(0xFFF2C2C7),
-      'espresso' => const Color(0xFF997969),
-      _ => const Color(0xFFEFD9B6),
-    };
-  }
-
   Widget _itemCard({
     required String title,
     required bool owned,
@@ -473,7 +444,7 @@ class _DecorStudioModalState extends State<DecorStudioModal> {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 122,
+        width: 126,
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
           color: selected ? const Color(0xFFEDF4D6) : KapiColors.oatSurface,
@@ -501,20 +472,24 @@ class _DecorStudioModalState extends State<DecorStudioModal> {
             ),
             const SizedBox(height: 4),
             if (equipped)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: const [
-                  Icon(Icons.check_circle, color: KapiColors.matchaDeep, size: 15),
-                  SizedBox(width: 4),
-                  Text(
-                    'Equipped',
-                    style: TextStyle(
-                      color: KapiColors.matchaDeep,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: const [
+                    Icon(Icons.check_circle, color: KapiColors.matchaDeep, size: 15),
+                    SizedBox(width: 4),
+                    Text(
+                      'Equipped',
+                      style: TextStyle(
+                        color: KapiColors.matchaDeep,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               )
             else if (owned)
               const Text(
@@ -526,22 +501,26 @@ class _DecorStudioModalState extends State<DecorStudioModal> {
                 ),
               )
             else
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  currency == CurrencyKind.yuzu
-                      ? const CurrencyYuzuIcon(size: 15)
-                      : const CurrencyLeafIcon(size: 15),
-                  const SizedBox(width: 4),
-                  Text(
-                    '$price',
-                    style: const TextStyle(
-                      color: KapiColors.inkEspresso,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w900,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    currency == CurrencyKind.yuzu
+                        ? const CurrencyYuzuIcon(size: 15)
+                        : const CurrencyLeafIcon(size: 15),
+                    const SizedBox(width: 4),
+                    Text(
+                      '$price',
+                      style: const TextStyle(
+                        color: KapiColors.inkEspresso,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w900,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
           ],
         ),

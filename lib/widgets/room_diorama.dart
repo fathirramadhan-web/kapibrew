@@ -533,45 +533,13 @@ class _RoomPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
 
-    final casePal = switch (caseId) {
-      'sakura_blush' => _themeColors('oat', phase),
-      'matcha_moss' => _themeColors('matcha', phase),
-      'espresso_walnut' => _themeColors('espresso', phase),
-      _ => _themeColors('oat', phase),
-    };
-    final outerWood = caseId == 'sakura_blush'
-        ? Color.lerp(
-            const Color(0xFFE7B6BA),
-            Colors.black,
-            phase == DayPhase.night ? 0.35 : 0,
-          )!
-        : casePal.primary;
-    final outerRoof = Color.lerp(outerWood, Colors.white, 0.2)!;
-
-    for (final fx in [34.0, 238.0]) {
-      final foot = RRect.fromRectAndRadius(
-        Rect.fromLTWH(fx, 282, 28, 12),
-        const Radius.circular(5),
-      );
-      canvas.drawRRect(foot, Paint()..color = casePal.accent);
-      canvas.drawRRect(foot, outline);
-    }
-
-    final roof = Path()
-      ..moveTo(46, 16)
-      ..lineTo(254, 16)
-      ..lineTo(280, 42)
-      ..lineTo(20, 42)
-      ..close();
-    canvas.drawPath(roof, Paint()..color = outerRoof);
-    canvas.drawPath(roof, outline);
-
-    final frame = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(20, 40, 260, 246),
-      const Radius.circular(6),
+    _drawCaseShell(
+      canvas: canvas,
+      caseId: caseId,
+      phase: phase,
+      outline: outline,
+      thumbnail: false,
     );
-    canvas.drawRRect(frame, Paint()..color = outerWood);
-    canvas.drawRRect(frame, outline);
 
     final roomTheme = _themeColors(themes[13] ?? 'oat', phase);
     final wallBack = roomTheme.secondary;
@@ -1373,4 +1341,409 @@ class _DecorThumbPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _DecorThumbPainter old) =>
       old.slot != slot || old.themeKey != themeKey;
+}
+
+class CaseStyleThumbnail extends StatelessWidget {
+  final String caseId;
+  final double size;
+
+  const CaseStyleThumbnail({
+    super.key,
+    required this.caseId,
+    this.size = 58,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: Size(size, size),
+      painter: _CaseThumbPainter(caseId: caseId),
+    );
+  }
+}
+
+class _CaseThumbPainter extends CustomPainter {
+  final String caseId;
+
+  const _CaseThumbPainter({required this.caseId});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width / 316.0;
+    canvas.save();
+    canvas.scale(s, s);
+    canvas.translate(8, 2);
+    final outline = Paint()
+      ..color = KapiColors.inkEspresso
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 9.0
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    _drawCaseShell(
+      canvas: canvas,
+      caseId: caseId,
+      phase: DayPhase.day,
+      outline: outline,
+      thumbnail: true,
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _CaseThumbPainter old) => old.caseId != caseId;
+}
+
+void _drawCaseShell({
+  required Canvas canvas,
+  required String caseId,
+  required DayPhase phase,
+  required Paint outline,
+  required bool thumbnail,
+}) {
+  Color tintNight(Color c) {
+    if (phase == DayPhase.night) {
+      return Color.lerp(c, const Color(0xFF2C3258), 0.36)!;
+    }
+    if (phase == DayPhase.sunset) {
+      return Color.lerp(c, const Color(0xFFE69888), 0.16)!;
+    }
+    return c;
+  }
+
+  final casePal = switch (caseId) {
+    'matcha_moss' => _themeColors('matcha', phase),
+    'espresso_walnut' => _themeColors('espresso', phase),
+    'yuzu_arcade' => _themeColors('yuzu', phase),
+    _ => _themeColors('oat', phase),
+  };
+
+  final outerWood = switch (caseId) {
+    'sakura_blush' => tintNight(const Color(0xFFE7B6BA)),
+    'kapi_cottage' => tintNight(const Color(0xFFDDAE7A)),
+    _ => casePal.primary,
+  };
+  final outerRoof = Color.lerp(outerWood, Colors.white, 0.2)!;
+  final trimAccent = caseId == 'sakura_blush'
+      ? tintNight(const Color(0xFFD57B88))
+      : casePal.accent;
+
+  if (caseId == 'matcha_moss') {
+    for (final fx in [32.0, 240.0]) {
+      final leg = RRect.fromRectAndRadius(
+        Rect.fromLTWH(fx, 282, 28, 16),
+        const Radius.circular(4),
+      );
+      canvas.drawRRect(leg, Paint()..color = trimAccent);
+      canvas.drawRRect(leg, outline);
+    }
+    canvas.drawRect(
+      const Rect.fromLTWH(60, 288, 180, 6),
+      Paint()..color = trimAccent,
+    );
+    canvas.drawRect(const Rect.fromLTWH(60, 288, 180, 6), outline);
+
+    final gableGlass = Path()
+      ..moveTo(22, 42)
+      ..lineTo(150, 4)
+      ..lineTo(278, 42)
+      ..close();
+    canvas.drawPath(gableGlass, Paint()..color = tintNight(const Color(0xFFD4EDF4)));
+    canvas.drawPath(gableGlass, outline);
+    canvas.drawLine(const Offset(150, 4), const Offset(150, 42), outline);
+    canvas.drawLine(const Offset(86, 23), const Offset(86, 42), outline);
+    canvas.drawLine(const Offset(214, 23), const Offset(214, 42), outline);
+
+    final frame = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(20, 40, 260, 246),
+      const Radius.circular(6),
+    );
+    canvas.drawRRect(frame, Paint()..color = outerWood);
+    canvas.drawRRect(frame, outline);
+
+    final leafColor = tintNight(const Color(0xFF6B9C47));
+    for (final pos in [
+      const Offset(42, 42),
+      const Offset(58, 36),
+      const Offset(75, 42),
+      const Offset(28, 56),
+    ]) {
+      canvas.drawOval(
+        Rect.fromCenter(center: pos, width: 15, height: 11),
+        Paint()..color = leafColor,
+      );
+      canvas.drawOval(
+        Rect.fromCenter(center: pos, width: 15, height: 11),
+        outline,
+      );
+    }
+  } else if (caseId == 'sakura_blush') {
+    for (final fx in [34.0, 238.0]) {
+      final bun = RRect.fromRectAndRadius(
+        Rect.fromLTWH(fx, 282, 28, 14),
+        const Radius.circular(9),
+      );
+      canvas.drawRRect(bun, Paint()..color = trimAccent);
+      canvas.drawRRect(bun, outline);
+    }
+
+    final frame = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(20, 40, 260, 246),
+      const Radius.circular(8),
+    );
+    canvas.drawRRect(frame, Paint()..color = outerWood);
+    canvas.drawRRect(frame, outline);
+
+    final stripeCream = tintNight(const Color(0xFFFFF8EE));
+    final stripePink = tintNight(const Color(0xFFEE8998));
+    for (var i = 0; i < 6; i++) {
+      final x0 = 20.0 + i * (260.0 / 6.0);
+      final x1 = x0 + (260.0 / 6.0);
+      final topX0 = 38.0 + i * (224.0 / 6.0);
+      final topX1 = topX0 + (224.0 / 6.0);
+      final stripeColor = i.isEven ? stripePink : stripeCream;
+      final panel = Path()
+        ..moveTo(topX0, 14)
+        ..lineTo(topX1, 14)
+        ..lineTo(x1, 41)
+        ..lineTo(x0, 41)
+        ..close();
+      canvas.drawPath(panel, Paint()..color = stripeColor);
+      canvas.drawPath(panel, outline);
+
+      final scallop = Rect.fromLTWH(x0, 35, 260.0 / 6.0, 14);
+      canvas.drawArc(scallop, 0, math.pi, true, Paint()..color = stripeColor);
+      canvas.drawArc(scallop, 0, math.pi, false, outline);
+    }
+    canvas.drawCircle(const Offset(150, 24), 7, Paint()..color = stripeCream);
+    canvas.drawCircle(const Offset(150, 24), 7, outline);
+    canvas.drawCircle(const Offset(150, 24), 3, Paint()..color = KapiColors.yuzuGold);
+  } else if (caseId == 'espresso_walnut') {
+    final leftLeg = Path()
+      ..moveTo(46, 294)
+      ..lineTo(60, 294)
+      ..lineTo(50, 310)
+      ..lineTo(38, 310)
+      ..close();
+    final rightLeg = Path()
+      ..moveTo(240, 294)
+      ..lineTo(254, 294)
+      ..lineTo(262, 310)
+      ..lineTo(250, 310)
+      ..close();
+    canvas.drawPath(leftLeg, Paint()..color = trimAccent);
+    canvas.drawPath(leftLeg, outline);
+    canvas.drawPath(rightLeg, Paint()..color = trimAccent);
+    canvas.drawPath(rightLeg, outline);
+
+    final marquee = RRect.fromRectAndCorners(
+      const Rect.fromLTWH(88, 12, 124, 30),
+      topLeft: const Radius.circular(18),
+      topRight: const Radius.circular(18),
+    );
+    canvas.drawRRect(marquee, Paint()..color = outerWood);
+    canvas.drawRRect(marquee, outline);
+    final dialWin = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(102, 20, 96, 15),
+      const Radius.circular(6),
+    );
+    canvas.drawRRect(dialWin, Paint()..color = tintNight(const Color(0xFFFFF2D6)));
+    canvas.drawRRect(dialWin, outline);
+    canvas.drawLine(
+      const Offset(138, 22),
+      const Offset(138, 33),
+      Paint()
+        ..color = KapiColors.coralMain
+        ..strokeWidth = thumbnail ? 7.0 : 2.2,
+    );
+
+    final cabinet = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(20, 40, 260, 256),
+      const Radius.circular(16),
+    );
+    canvas.drawRRect(cabinet, Paint()..color = outerWood);
+    canvas.drawRRect(cabinet, outline);
+
+    for (var s = 0; s < 5; s++) {
+      final sx = 44.0 + s * 14.0;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(sx, 279, 6, 11),
+          const Radius.circular(3),
+        ),
+        Paint()..color = tintNight(const Color(0xFF3E2921)),
+      );
+    }
+    for (final kx in [222.0, 252.0]) {
+      canvas.drawCircle(Offset(kx, 285), 6.5, Paint()..color = KapiColors.yuzuGold);
+      canvas.drawCircle(Offset(kx, 285), 6.5, outline);
+    }
+  } else if (caseId == 'yuzu_arcade') {
+    for (final fx in [36.0, 236.0]) {
+      final pad = RRect.fromRectAndRadius(
+        Rect.fromLTWH(fx, 294, 28, 12),
+        const Radius.circular(5),
+      );
+      canvas.drawRRect(pad, Paint()..color = const Color(0xFF4A3428));
+      canvas.drawRRect(pad, outline);
+    }
+
+    canvas.drawLine(const Offset(144, 24), const Offset(112, 6), outline);
+    canvas.drawLine(const Offset(156, 24), const Offset(188, 6), outline);
+    canvas.drawCircle(const Offset(112, 6), 5, Paint()..color = KapiColors.coralMain);
+    canvas.drawCircle(const Offset(112, 6), 5, outline);
+    canvas.drawCircle(const Offset(188, 6), 5, Paint()..color = KapiColors.coralMain);
+    canvas.drawCircle(const Offset(188, 6), 5, outline);
+
+    final bump = RRect.fromRectAndCorners(
+      const Rect.fromLTWH(96, 20, 108, 22),
+      topLeft: const Radius.circular(12),
+      topRight: const Radius.circular(12),
+    );
+    canvas.drawRRect(bump, Paint()..color = trimAccent);
+    canvas.drawRRect(bump, outline);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(120, 26, 60, 8),
+        const Radius.circular(4),
+      ),
+      Paint()..color = tintNight(const Color(0xFFFFF4DC)),
+    );
+
+    final console = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(20, 40, 260, 256),
+      const Radius.circular(18),
+    );
+    canvas.drawRRect(console, Paint()..color = outerWood);
+    canvas.drawRRect(console, outline);
+
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(44, 282, 22, 7),
+        const Radius.circular(2),
+      ),
+      Paint()..color = KapiColors.inkEspresso,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(51.5, 275, 7, 21),
+        const Radius.circular(2),
+      ),
+      Paint()..color = KapiColors.inkEspresso,
+    );
+    canvas.drawCircle(const Offset(224, 287), 6.5, Paint()..color = KapiColors.coralMain);
+    canvas.drawCircle(const Offset(224, 287), 6.5, outline);
+    canvas.drawCircle(const Offset(246, 282), 6.5, Paint()..color = KapiColors.matchaMain);
+    canvas.drawCircle(const Offset(246, 282), 6.5, outline);
+  } else if (caseId == 'kapi_cottage') {
+    for (final fx in [36.0, 232.0]) {
+      final paw = RRect.fromRectAndRadius(
+        Rect.fromLTWH(fx, 282, 32, 15),
+        const Radius.circular(8),
+      );
+      canvas.drawRRect(paw, Paint()..color = trimAccent);
+      canvas.drawRRect(paw, outline);
+    }
+
+    for (final ex in [52.0, 248.0]) {
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(ex, 28), width: 34, height: 34),
+        Paint()..color = outerWood,
+      );
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(ex, 28), width: 34, height: 34),
+        outline,
+      );
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(ex, 29), width: 17, height: 17),
+        Paint()..color = tintNight(const Color(0xFFF2A49C)),
+      );
+    }
+
+    canvas.drawLine(const Offset(150, 28), const Offset(150, 12), outline);
+    final leafL = Path()
+      ..moveTo(150, 15)
+      ..quadraticBezierTo(132, 4, 134, 18)
+      ..quadraticBezierTo(143, 21, 150, 15);
+    final leafR = Path()
+      ..moveTo(150, 15)
+      ..quadraticBezierTo(168, 4, 166, 18)
+      ..quadraticBezierTo(157, 21, 150, 15);
+    canvas.drawPath(leafL, Paint()..color = KapiColors.matchaMain);
+    canvas.drawPath(leafL, outline);
+    canvas.drawPath(leafR, Paint()..color = KapiColors.matchaMain);
+    canvas.drawPath(leafR, outline);
+
+    final dome = RRect.fromRectAndCorners(
+      const Rect.fromLTWH(20, 26, 260, 260),
+      topLeft: const Radius.circular(36),
+      topRight: const Radius.circular(36),
+      bottomLeft: const Radius.circular(14),
+      bottomRight: const Radius.circular(14),
+    );
+    canvas.drawRRect(dome, Paint()..color = outerWood);
+    canvas.drawRRect(dome, outline);
+  } else {
+    for (final fx in [34.0, 238.0]) {
+      final foot = RRect.fromRectAndRadius(
+        Rect.fromLTWH(fx, 282, 28, 12),
+        const Radius.circular(5),
+      );
+      canvas.drawRRect(foot, Paint()..color = trimAccent);
+      canvas.drawRRect(foot, outline);
+    }
+
+    final roof = Path()
+      ..moveTo(46, 16)
+      ..lineTo(254, 16)
+      ..lineTo(280, 42)
+      ..lineTo(20, 42)
+      ..close();
+    canvas.drawPath(roof, Paint()..color = outerRoof);
+    canvas.drawPath(roof, outline);
+
+    final frame = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(20, 40, 260, 246),
+      const Radius.circular(6),
+    );
+    canvas.drawRRect(frame, Paint()..color = outerWood);
+    canvas.drawRRect(frame, outline);
+  }
+
+  if (thumbnail) {
+    final leftWall = Path()
+      ..moveTo(32, 50)
+      ..lineTo(68, 62)
+      ..lineTo(68, 196)
+      ..lineTo(32, 274)
+      ..close();
+    canvas.drawPath(leftWall, Paint()..color = const Color(0xFFE7DFCF));
+    canvas.drawPath(leftWall, outline);
+
+    final rightWall = Path()
+      ..moveTo(268, 50)
+      ..lineTo(232, 62)
+      ..lineTo(232, 196)
+      ..lineTo(268, 274)
+      ..close();
+    canvas.drawPath(rightWall, Paint()..color = const Color(0xFFE7DFCF));
+    canvas.drawPath(rightWall, outline);
+
+    const backWall = Rect.fromLTWH(68, 62, 164, 134);
+    canvas.drawRect(backWall, Paint()..color = KapiColors.creamPaper);
+    canvas.drawRect(backWall, outline);
+
+    const miniWin = Rect.fromLTWH(106, 82, 88, 56);
+    canvas.drawRect(miniWin, Paint()..color = const Color(0xFF9ACCF1));
+    canvas.drawRect(miniWin, outline);
+
+    final floorPoly = Path()
+      ..moveTo(68, 196)
+      ..lineTo(232, 196)
+      ..lineTo(268, 274)
+      ..lineTo(32, 274)
+      ..close();
+    canvas.drawPath(floorPoly, Paint()..color = const Color(0xFFE9CFA7));
+    canvas.drawPath(floorPoly, outline);
+  }
 }
