@@ -93,16 +93,27 @@ void main() {
 
     await tester.pumpWidget(KapibrewApp(controller: ctrl, skipSplash: true));
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('Scrolling late...'), findsOneWidget);
-    expect(find.text('Tap to reveal...'), findsOneWidget);
-    expect(find.textContaining('A cozy studio opening'), findsNothing);
+    expect(find.text('LoopClip'), findsOneWidget);
+    expect(find.text('@KapiReel'), findsOneWidget);
+    expect(find.textContaining('I want my attention back'), findsNothing);
 
-    await tester.pump(const Duration(milliseconds: 750));
-    expect(find.text('Endless noise...'), findsOneWidget);
+    await tester.tap(find.text('LoopClip'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.text('LoopClip'), findsNothing);
 
-    await tester.tap(find.text('Tap to reveal...'));
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Warm matcha scent!'), findsOneWidget);
+    await tester.tapAt(const Offset(200, 300));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tapAt(const Offset(200, 300));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.text('Mysterious Capybara'), findsOneWidget);
+    expect(find.textContaining('I want my attention back'), findsOneWidget);
+
+    await tester.tapAt(const Offset(200, 300));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
     expect(find.textContaining('A cozy studio opening'), findsOneWidget);
 
     ctrl.completeOnboarding('YuzuKapi');
@@ -168,7 +179,7 @@ void main() {
 
     await tester.pump(const Duration(milliseconds: 1900));
     expect(find.text('Brewing your cozy studio...'), findsNothing);
-    expect(find.text('Scrolling late...'), findsOneWidget);
+    expect(find.text('LoopClip'), findsOneWidget);
 
     await tester.pumpWidget(
       MaterialApp(

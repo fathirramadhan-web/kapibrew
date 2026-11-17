@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/app_controller.dart';
 import '../core/theme.dart';
 import '../widgets/capybara_painter.dart';
+import '../widgets/intro_sequence.dart';
 import '../widgets/room_diorama.dart';
 
 class OnboardingScreen extends StatefulWidget {
@@ -15,32 +16,13 @@ class OnboardingScreen extends StatefulWidget {
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
   int _step = 0;
-  int _comicReveal = 1;
-  Timer? _comicTimer;
   String _name = 'Kapi';
   int _miniCountdown = 3;
   Timer? _miniTimer;
   int _roomSlide = 0;
 
   @override
-  void initState() {
-    super.initState();
-    _comicTimer = Timer.periodic(const Duration(milliseconds: 700), (t) {
-      if (!mounted || _step != 0) {
-        t.cancel();
-        return;
-      }
-      if (_comicReveal < 5) {
-        setState(() => _comicReveal++);
-      } else {
-        t.cancel();
-      }
-    });
-  }
-
-  @override
   void dispose() {
-    _comicTimer?.cancel();
     _miniTimer?.cancel();
     super.dispose();
   }
@@ -155,195 +137,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Widget _comicIntro() {
-    final dialogueVisible = _comicReveal >= 5;
-    return GestureDetector(
-      onTap: () {
-        widget.controller.playTapFeedback();
-        if (_comicReveal < 5) {
-          setState(() => _comicReveal = 5);
-        } else {
-          setState(() => _step = 1);
-        }
-      },
-      child: Container(
-        width: double.infinity,
-        height: double.infinity,
-        color: const Color(0xFF282A49),
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              children: [
-                Expanded(
-                  child: AnimatedOpacity(
-                    duration: const Duration(milliseconds: 450),
-                    opacity: dialogueVisible ? 0.36 : 1.0,
-                    child: GridView.count(
-                      crossAxisCount: 2,
-                      mainAxisSpacing: 12,
-                      crossAxisSpacing: 12,
-                      children: [
-                        _animatedComicPanel(
-                          visible: _comicReveal >= 1,
-                          bg: const Color(0xFF393E6F),
-                          icon: Icons.laptop_mac_rounded,
-                          caption: 'Scrolling late...',
-                        ),
-                        _animatedComicPanel(
-                          visible: _comicReveal >= 2,
-                          bg: const Color(0xFF474D82),
-                          icon: Icons.notifications_active_rounded,
-                          caption: 'Endless noise...',
-                        ),
-                        _animatedComicPanel(
-                          visible: _comicReveal >= 3,
-                          bg: const Color(0xFF7FA858),
-                          icon: Icons.window_rounded,
-                          caption: 'A quiet window?',
-                        ),
-                        _animatedComicPanel(
-                          visible: _comicReveal >= 4,
-                          bg: const Color(0xFFE7C79E),
-                          icon: Icons.local_cafe_rounded,
-                          caption: 'Warm matcha scent!',
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 450),
-                  transitionBuilder: (child, anim) => SlideTransition(
-                    position: Tween<Offset>(
-                      begin: const Offset(0, 0.35),
-                      end: Offset.zero,
-                    ).animate(CurvedAnimation(
-                      parent: anim,
-                      curve: Curves.easeOutBack,
-                    )),
-                    child: FadeTransition(opacity: anim, child: child),
-                  ),
-                  child: dialogueVisible
-                      ? Stack(
-                          key: const ValueKey('comic_dialogue'),
-                          clipBehavior: Clip.none,
-                          children: [
-                            const Positioned(
-                              left: 14,
-                              top: -98,
-                              child: CapybaraCharacter(
-                                skinId: 'cocoa',
-                                pose: CapybaraPose.wave,
-                                size: 112,
-                              ),
-                            ),
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.fromLTRB(22, 28, 22, 22),
-                              decoration: BoxDecoration(
-                                color: KapiColors.creamPaper,
-                                borderRadius: BorderRadius.circular(22),
-                                border: Border.all(
-                                  color: KapiColors.inkEspresso,
-                                  width: 2.2,
-                                ),
-                              ),
-                              child: const Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'OH? What is that?\nA cozy studio opening?',
-                                    style: TextStyle(
-                                      color: KapiColors.inkEspresso,
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                  SizedBox(height: 12),
-                                  Align(
-                                    alignment: Alignment.centerRight,
-                                    child: Text(
-                                      'Tap to continue ▾',
-                                      style: TextStyle(
-                                        color: KapiColors.yuzuDeep,
-                                        fontWeight: FontWeight.w900,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Positioned(
-                              left: 16,
-                              top: -16,
-                              child: _nameTag('Mysterious Capybara'),
-                            ),
-                          ],
-                        )
-                      : const SizedBox(
-                          key: ValueKey('comic_wait'),
-                          height: 132,
-                          child: Center(
-                            child: Text(
-                              'Tap to reveal...',
-                              style: TextStyle(
-                                color: Color(0xAAEAE4D6),
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _animatedComicPanel({
-    required bool visible,
-    required Color bg,
-    required IconData icon,
-    required String caption,
-  }) {
-    return AnimatedScale(
-      scale: visible ? 1.0 : 0.72,
-      duration: const Duration(milliseconds: 360),
-      curve: Curves.easeOutBack,
-      child: AnimatedOpacity(
-        opacity: visible ? 1.0 : 0.0,
-        duration: const Duration(milliseconds: 280),
-        child: _comicPanel(bg, icon, caption),
-      ),
-    );
-  }
-
-  Widget _comicPanel(Color bg, IconData icon, String caption) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: KapiColors.inkEspresso, width: 2.4),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, color: Colors.white, size: 42),
-          const SizedBox(height: 10),
-          Text(
-            caption,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w800,
-              fontSize: 13,
-            ),
-          ),
-        ],
-      ),
+    return OpeningIntroSequence(
+      onTapSound: widget.controller.playTapFeedback,
+      onFinished: () => setState(() => _step = 1),
     );
   }
 

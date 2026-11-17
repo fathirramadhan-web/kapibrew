@@ -9,6 +9,7 @@ enum CapybaraPose {
   brew,
   celebrate,
   sheepish,
+  drained,
   sweep,
   sip,
   stretch,
@@ -645,6 +646,28 @@ class _CapybaraPainter extends CustomPainter {
     if (pose == CapybaraPose.sheepish) {
       canvas.drawCircle(const Offset(40, 42), 3.4, eyePaint);
       canvas.drawCircle(const Offset(80, 42), 3.4, eyePaint);
+    } else if (pose == CapybaraPose.drained) {
+      canvas.drawArc(
+        const Rect.fromLTWH(35, 38, 10, 7),
+        0,
+        math.pi,
+        false,
+        eyePaint,
+      );
+      canvas.drawArc(
+        const Rect.fromLTWH(75, 38, 10, 7),
+        0,
+        math.pi,
+        false,
+        eyePaint,
+      );
+      final drop = Path()
+        ..moveTo(35, 29)
+        ..quadraticBezierTo(30, 38, 35, 42)
+        ..quadraticBezierTo(40, 38, 35, 29);
+      canvas.drawPath(drop, Paint()..color = const Color(0xFF7FD4FF));
+      canvas.drawPath(drop, outline..strokeWidth = 2.0);
+      outline.strokeWidth = 3.2;
     } else if (blink) {
       canvas.drawLine(
         Offset(36 + muzzleShift * 0.5, 43),
