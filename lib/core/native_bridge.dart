@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:audioplayers/audioplayers.dart';
@@ -174,40 +175,87 @@ class KapibrewAudioEngine {
     'cafe_whisk',
   ];
 
+  static AudioContext _mixAudioContext({required bool stayAwake}) {
+    return AudioContextConfig(
+      focus: AudioContextConfigFocus.mixWithOthers,
+      stayAwake: stayAwake,
+    ).build();
+  }
+
   final AudioPlayer _bgmPlayer = AudioPlayer();
   final AudioPlayer _sfxPlayer = AudioPlayer();
   final Map<String, AudioPlayer> _ambientPlayers = {};
-  bool _initialized = false;
+  Future<void>? _initFuture;
+  bool _disposed = false;
   bool _bgmPlaying = false;
   bool _ambientActive = false;
 
-  Future<void> init() async {
-    if (_initialized) return;
-    _initialized = true;
+  bool _desiredBgmPlay = false;
+  Future<void> _bgmChain = Future.value();
+  StreamSubscription<PlayerState>? _bgmStateSub;
+
+  Future<void> init() {
+    if (_disposed) return Future.value();
+    return _initFuture ??= _performInit();
+  }
+
+  Future<void> _performInit() async {
     try {
+      final mediaCtx = _mixAudioContext(stayAwake: true);
+      final sfxCtx = _mixAudioContext(stayAwake: false);
+      await AudioPlayer.global.setAudioContext(mediaCtx);
+
+      await _bgmPlayer.setAudioContext(mediaCtx);
       await _bgmPlayer.setReleaseMode(ReleaseMode.loop);
       await _bgmPlayer.setVolume(0.32);
+      _bgmStateSub ??= _bgmPlayer.onPlayerStateChanged.listen((state) {
+        if (!_disposed &&
+            _desiredBgmPlay &&
+            (state == PlayerState.stopped || state == PlayerState.completed)) {
+          _bgmPlaying = false;
+          _bgmChain = _bgmChain.then((_) => _applyBgmSync());
+        }
+      });
+
+      await _sfxPlayer.setAudioContext(sfxCtx);
       await _sfxPlayer.setReleaseMode(ReleaseMode.stop);
+
       for (final key in ambientKeys) {
         final p = AudioPlayer();
+        await p.setAudioContext(mediaCtx);
         await p.setReleaseMode(ReleaseMode.loop);
         _ambientPlayers[key] = p;
       }
-    } catch (_) {}
+    } catch (_) {
+      _initFuture = null;
+    }
   }
 
   Future<void> syncBgm({
     required bool enabled,
     required bool appForeground,
     required bool allowBackground,
-  }) async {
+  }) {
+    _desiredBgmPlay = enabled && (appForeground || allowBackground);
+    _bgmChain = _bgmChain.then((_) => _applyBgmSync());
+    return _bgmChain;
+  }
+
+  Future<void> _applyBgmSync() async {
+    if (_disposed) return;
     await init();
-    final shouldPlay = enabled && (appForeground || allowBackground);
+    if (_disposed) return;
+    final shouldPlay = _desiredBgmPlay;
     try {
-      if (shouldPlay && !_bgmPlaying) {
-        await _bgmPlayer.play(AssetSource('audio/bgm_studio.wav'));
+      if (shouldPlay && (!_bgmPlaying || _bgmPlayer.state != PlayerState.playing)) {
+        if (_bgmPlayer.state == PlayerState.paused && _bgmPlayer.source != null) {
+          await _bgmPlayer.resume();
+        } else {
+          await _bgmPlayer.play(AssetSource('audio/bgm_studio.wav'));
+        }
         _bgmPlaying = true;
-      } else if (!shouldPlay && _bgmPlaying) {
+      } else if (!shouldPlay &&
+          (_bgmPlaying || _bgmPlayer.state == PlayerState.playing)) {
         await _bgmPlayer.pause();
         _bgmPlaying = false;
       }
@@ -242,8 +290,9 @@ class KapibrewAudioEngine {
   bool get isAmbientActive => _ambientActive;
 
   Future<void> playSfx(String name, {required bool enabled}) async {
-    if (!enabled) return;
+    if (!enabled || _disposed) return;
     await init();
+    if (_disposed) return;
     try {
       await _sfxPlayer.stop();
       await _sfxPlayer.play(AssetSource('audio/$name.wav'));
@@ -251,7 +300,9 @@ class KapibrewAudioEngine {
   }
 
   Future<void> dispose() async {
+    _disposed = true;
     try {
+      await _bgmStateSub?.cancel();
       await _bgmPlayer.dispose();
       await _sfxPlayer.dispose();
       for (final p in _ambientPlayers.values) {

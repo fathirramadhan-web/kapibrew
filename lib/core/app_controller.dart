@@ -108,7 +108,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    _appForeground = state == AppLifecycleState.resumed;
+    if (state == AppLifecycleState.resumed) {
+      _appForeground = true;
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      _appForeground = false;
+    }
     if (_ready) {
       audio.syncBgm(
         enabled: _state.settings.musicEnabled,
@@ -405,28 +411,50 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> updateSettings(AppSettings next) async {
+    final prev = _state.settings;
     _state = rust.updateSettings(next);
-    await native.setKeepScreenOn(next.screenAlwaysOn);
-    await audio.syncBgm(
-      enabled: next.musicEnabled,
-      appForeground: _appForeground,
-      allowBackground: next.playMusicInBackground,
-    );
-    if (_phase == ActivePhase.focus) {
-      await audio.syncAmbients(active: true, volumes: next.ambientVolumes);
-    }
-    if (next.reminderEnabled) {
-      await native.requestNotificationPermission();
-      await native.scheduleDailyReminder(
-        hour: next.reminderHour,
-        minute: next.reminderMinute,
-        title: '${_state.companionName} awaits in your studio!',
-        body: 'Start a cozy focus session and craft fresh matcha treats.',
-      );
-    } else {
-      await native.cancelDailyReminder();
-    }
+    final applied = _state.settings;
     notifyListeners();
+
+    if (applied.screenAlwaysOn != prev.screenAlwaysOn) {
+      await native.setKeepScreenOn(applied.screenAlwaysOn);
+    }
+    if (applied.musicEnabled != prev.musicEnabled ||
+        applied.playMusicInBackground != prev.playMusicInBackground) {
+      await audio.syncBgm(
+        enabled: applied.musicEnabled,
+        appForeground: _appForeground,
+        allowBackground: applied.playMusicInBackground,
+      );
+    }
+    if (_phase == ActivePhase.focus &&
+        !_ambientMapsEqual(applied.ambientVolumes, prev.ambientVolumes)) {
+      await audio.syncAmbients(active: true, volumes: applied.ambientVolumes);
+    }
+    final reminderChanged = applied.reminderEnabled != prev.reminderEnabled ||
+        applied.reminderHour != prev.reminderHour ||
+        applied.reminderMinute != prev.reminderMinute;
+    if (reminderChanged) {
+      if (applied.reminderEnabled) {
+        await native.requestNotificationPermission();
+        await native.scheduleDailyReminder(
+          hour: applied.reminderHour,
+          minute: applied.reminderMinute,
+          title: '${_state.companionName} awaits in your studio!',
+          body: 'Start a cozy focus session and craft fresh matcha treats.',
+        );
+      } else {
+        await native.cancelDailyReminder();
+      }
+    }
+  }
+
+  bool _ambientMapsEqual(Map<String, double> a, Map<String, double> b) {
+    if (a.length != b.length) return false;
+    for (final entry in a.entries) {
+      if ((b[entry.key] ?? -1.0) != entry.value) return false;
+    }
+    return true;
   }
 
   void submitFeedback(String category, String message) {
