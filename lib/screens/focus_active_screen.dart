@@ -149,138 +149,177 @@ class _FocusActiveScreenState extends State<FocusActiveScreen> {
 
           return Dialog(
             backgroundColor: Colors.transparent,
+            insetPadding: const EdgeInsets.symmetric(
+              horizontal: 20,
+              vertical: 24,
+            ),
             child: Container(
-              padding: const EdgeInsets.all(20),
+              constraints: const BoxConstraints(maxWidth: 420),
+              padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
                 color: KapiColors.creamPaper,
                 borderRadius: BorderRadius.circular(28),
                 border: Border.all(color: KapiColors.inkEspresso, width: 2.4),
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    l10n.t('ambient'),
-                    style: const TextStyle(
-                      color: KapiColors.inkEspresso,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      l10n.t('ambient'),
+                      style: const TextStyle(
+                        color: KapiColors.inkEspresso,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w900,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Mix cozy sounds freely while focusing',
-                    style: TextStyle(
-                      color: KapiColors.inkCocoa,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Mix cozy sounds freely while focusing',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: KapiColors.inkCocoa,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 14),
-                  GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: KapibrewAudioEngine.ambientKeys.length,
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      mainAxisSpacing: 10,
-                      crossAxisSpacing: 10,
-                      childAspectRatio: 1.05,
-                    ),
-                    itemBuilder: (_, idx) {
-                      final key = KapibrewAudioEngine.ambientKeys[idx];
-                      final vol = (vols[key] ?? 0.0).clamp(0.0, 1.0);
-                      final active = vol > 0.02;
-                      return GestureDetector(
-                        onTap: () {
-                          ctrl.playTapFeedback();
-                          vols[key] = active ? 0.0 : 0.7;
-                          ctrl.updateSettings(s.copyWith(ambientVolumes: vols));
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: active
-                                ? const Color(0xFFDDEBA6)
-                                : KapiColors.oatSurface,
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(
+                    const SizedBox(height: 14),
+                    GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: KapibrewAudioEngine.ambientKeys.length,
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        mainAxisSpacing: 10,
+                        crossAxisSpacing: 10,
+                        childAspectRatio: 0.94,
+                      ),
+                      itemBuilder: (_, idx) {
+                        final key = KapibrewAudioEngine.ambientKeys[idx];
+                        final vol = (vols[key] ?? 0.0).clamp(0.0, 1.0);
+                        final active = vol > 0.02;
+                        return GestureDetector(
+                          onTap: () {
+                            ctrl.playTapFeedback();
+                            final nextVols = Map<String, double>.from(
+                              ctrl.state.settings.ambientVolumes,
+                            );
+                            nextVols[key] = active ? 0.0 : 0.7;
+                            ctrl.updateSettings(
+                              ctrl.state.settings.copyWith(
+                                ambientVolumes: nextVols,
+                              ),
+                            );
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
                               color: active
-                                  ? KapiColors.matchaDeep
-                                  : Colors.transparent,
-                              width: 2,
+                                  ? const Color(0xFFDDEBA6)
+                                  : KapiColors.oatSurface,
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(
+                                color: active
+                                    ? KapiColors.matchaDeep
+                                    : Colors.transparent,
+                                width: 2,
+                              ),
                             ),
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      l10n.t(key),
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: KapiColors.inkEspresso,
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 13,
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        l10n.t(key),
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: KapiColors.inkEspresso,
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                    ),
+                                    if (active)
+                                      const Icon(
+                                        Icons.check_box_rounded,
+                                        color: KapiColors.matchaDeep,
+                                        size: 18,
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                AmbientTrackArt(
+                                  trackKey: key,
+                                  size: active ? 40 : 48,
+                                ),
+                                if (active) ...[
+                                  const SizedBox(height: 4),
+                                  GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: () {},
+                                    child: SizedBox(
+                                      height: 24,
+                                      child: SliderTheme(
+                                        data: SliderTheme.of(context).copyWith(
+                                          trackHeight: 4,
+                                          thumbShape:
+                                              const RoundSliderThumbShape(
+                                            enabledThumbRadius: 7,
+                                          ),
+                                          overlayShape:
+                                              SliderComponentShape.noOverlay,
+                                          activeTrackColor:
+                                              KapiColors.matchaDeep,
+                                          inactiveTrackColor:
+                                              KapiColors.warmSand,
+                                          thumbColor: KapiColors.matchaMain,
+                                        ),
+                                        child: Slider(
+                                          value: vol.clamp(0.05, 1.0),
+                                          min: 0.05,
+                                          max: 1.0,
+                                          onChanged: (nv) {
+                                            final nextVols =
+                                                Map<String, double>.from(
+                                              ctrl.state.settings.ambientVolumes,
+                                            );
+                                            nextVols[key] = nv;
+                                            ctrl.updateSettings(
+                                              ctrl.state.settings.copyWith(
+                                                ambientVolumes: nextVols,
+                                              ),
+                                            );
+                                          },
+                                        ),
                                       ),
                                     ),
                                   ),
-                                  if (active)
-                                    const Icon(
-                                      Icons.check_box_rounded,
-                                      color: KapiColors.matchaDeep,
-                                      size: 18,
-                                    ),
                                 ],
-                              ),
-                              const SizedBox(height: 4),
-                              AmbientTrackArt(trackKey: key, size: 48),
-                              if (active)
-                                SliderTheme(
-                                  data: SliderTheme.of(context).copyWith(
-                                    trackHeight: 4,
-                                    thumbShape: const RoundSliderThumbShape(
-                                      enabledThumbRadius: 7,
-                                    ),
-                                    overlayShape: SliderComponentShape.noOverlay,
-                                    activeTrackColor: KapiColors.matchaDeep,
-                                    inactiveTrackColor: KapiColors.warmSand,
-                                    thumbColor: KapiColors.matchaMain,
-                                  ),
-                                  child: Slider(
-                                    value: vol,
-                                    min: 0.05,
-                                    max: 1.0,
-                                    onChanged: (nv) {
-                                      vols[key] = nv;
-                                      ctrl.updateSettings(
-                                        s.copyWith(ambientVolumes: vols),
-                                      );
-                                    },
-                                  ),
-                                ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  KapiPillowButton(
-                    width: 150,
-                    height: 48,
-                    color: KapiColors.yuzuGold,
-                    shadowColor: KapiColors.yuzuDeep,
-                    label: l10n.t('done'),
-                    onTap: () {
-                      ctrl.playTapFeedback();
-                      Navigator.pop(ctx);
-                    },
-                  ),
-                ],
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    KapiPillowButton(
+                      width: 150,
+                      height: 48,
+                      color: KapiColors.yuzuGold,
+                      shadowColor: KapiColors.yuzuDeep,
+                      label: l10n.t('done'),
+                      onTap: () {
+                        ctrl.playTapFeedback();
+                        Navigator.pop(ctx);
+                      },
+                    ),
+                  ],
+                ),
               ),
             ),
           );

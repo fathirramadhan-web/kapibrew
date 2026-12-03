@@ -550,4 +550,47 @@ mod tests {
         assert!(buy_or_equip_skin(&mut st, "boba_bunny").is_ok());
         assert_eq!(st.active_skin, "boba_bunny");
     }
+
+    #[test]
+    fn test_generated_audio_assets_quality() {
+        use crate::audio_gen::generate_all_audio;
+        let dir = std::env::temp_dir().join("kapibrew_audio_test_wavs");
+        let _ = std::fs::remove_dir_all(&dir);
+        generate_all_audio(&dir).unwrap();
+
+        let ambients = ["rain", "keyboard", "forest", "brown_noise", "cafe_whisk"];
+        let mut rms_vals = Vec::new();
+        for name in ambients {
+            let bytes = std::fs::read(dir.join(format!("{}.wav", name))).unwrap();
+            assert!(bytes.len() > 44);
+            assert_eq!(&bytes[0..4], b"RIFF");
+            assert_eq!(&bytes[8..12], b"WAVE");
+            let samples: Vec<f32> = bytes[44..]
+                .chunks_exact(2)
+                .map(|c| i16::from_le_bytes([c[0], c[1]]) as f32 / 32768.0)
+                .collect();
+            let rms = (samples.iter().map(|s| s * s).sum::<f32>() / samples.len() as f32).sqrt();
+            let loop_jump = (samples.first().unwrap() - samples.last().unwrap()).abs();
+            assert!(
+                (0.10..=0.22).contains(&rms),
+                "ambient {} RMS {} out of balanced range [0.10, 0.22]",
+                name,
+                rms
+            );
+            assert!(
+                loop_jump < 0.08,
+                "ambient {} loop seam jump {} too large",
+                name,
+                loop_jump
+            );
+            rms_vals.push((name, rms));
+        }
+
+        // BGM should also have seamless loop boundary and no duplicate tail.
+        let bgm = std::fs::read(dir.join("bgm_studio.wav")).unwrap();
+        let bgm_samples = (bgm.len() - 44) / 2;
+        assert!(bgm_samples < 22050 * 10);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

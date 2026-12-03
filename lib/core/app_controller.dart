@@ -30,6 +30,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   int _targetSec = 25 * 60;
   int _startedAtMs = 0;
   int _elapsedSec = 0;
+  int _focusEpoch = 0;
   bool _deepFocusRunning = false;
   SessionOutcome? _lastOutcome;
 
@@ -188,7 +189,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     required int durationMinutes,
   }) async {
     playTapFeedback();
-    await native.requestNotificationPermission();
+    final token = ++_focusEpoch;
     final nowDt = DateTime.now();
     _activeMode = mode;
     _targetSec = (durationMinutes.clamp(5, 120)) * 60;
@@ -199,6 +200,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
     final updated = _state.settings.copyWith(defaultFocusMin: durationMinutes);
     _state = rust.updateSettings(updated);
+    notifyListeners();
+
+    await native.requestNotificationPermission();
+    if (_focusEpoch != token || _phase != ActivePhase.focus) return;
 
     final notifyTargetMs = _startedAtMs +
         (mode == TimerMode.countDown ? _targetSec : 120 * 60) * 1000;
@@ -209,12 +214,21 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       title: '${_state.companionName} finished brewing!',
       body: 'Your focus session is complete. Check your bakery tray!',
     );
+    if (_focusEpoch != token || _phase != ActivePhase.focus) {
+      await native.cancelTimerNotification('focus');
+      return;
+    }
 
     if (_state.settings.deepFocusEnabled) {
-      _deepFocusRunning = await native.startDeepFocus(
+      final running = await native.startDeepFocus(
         allowedPackages: _state.settings.allowedPackages,
         endEpochMs: notifyTargetMs,
       );
+      if (_focusEpoch != token || _phase != ActivePhase.focus) {
+        if (running) await native.stopDeepFocus();
+        return;
+      }
+      _deepFocusRunning = running;
     } else {
       _deepFocusRunning = false;
     }
@@ -223,16 +237,24 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       active: true,
       volumes: _state.settings.ambientVolumes,
     );
+    if (_focusEpoch != token || _phase != ActivePhase.focus) {
+      await audio.syncAmbients(
+        active: false,
+        volumes: _state.settings.ambientVolumes,
+      );
+      return;
+    }
     notifyListeners();
   }
 
   Future<void> cancelDuringGracePeriod() async {
     if (!inGracePeriod) return;
+    _focusEpoch++;
     playTapFeedback();
-    await _cleanupFocusServices();
     _phase = ActivePhase.idle;
     _elapsedSec = 0;
     notifyListeners();
+    await _cleanupFocusServices();
   }
 
   Future<void> stopFocusEarly() async {

@@ -182,9 +182,10 @@ class KapibrewAudioEngine {
     ).build();
   }
 
-  final AudioPlayer _bgmPlayer = AudioPlayer();
-  final AudioPlayer _sfxPlayer = AudioPlayer();
+  AudioPlayer? _bgmPlayer;
+  AudioPlayer? _sfxPlayer;
   final Map<String, AudioPlayer> _ambientPlayers = {};
+  final Map<String, StreamSubscription<PlayerState>> _ambientSubs = {};
   Future<void>? _initFuture;
   bool _disposed = false;
   bool _bgmPlaying = false;
@@ -193,6 +194,11 @@ class KapibrewAudioEngine {
   bool _desiredBgmPlay = false;
   Future<void> _bgmChain = Future.value();
   StreamSubscription<PlayerState>? _bgmStateSub;
+
+  bool _desiredAmbientActive = false;
+  Map<String, double> _desiredAmbientVolumes = const {};
+  Future<void> _ambientChain = Future.value();
+  final Set<String> _ambientPlayingKeys = {};
 
   Future<void> init() {
     if (_disposed) return Future.value();
@@ -205,10 +211,11 @@ class KapibrewAudioEngine {
       final sfxCtx = _mixAudioContext(stayAwake: false);
       await AudioPlayer.global.setAudioContext(mediaCtx);
 
-      await _bgmPlayer.setAudioContext(mediaCtx);
-      await _bgmPlayer.setReleaseMode(ReleaseMode.loop);
-      await _bgmPlayer.setVolume(0.32);
-      _bgmStateSub ??= _bgmPlayer.onPlayerStateChanged.listen((state) {
+      final bgm = _bgmPlayer ??= AudioPlayer();
+      await bgm.setAudioContext(mediaCtx);
+      await bgm.setReleaseMode(ReleaseMode.loop);
+      await bgm.setVolume(0.32);
+      _bgmStateSub ??= bgm.onPlayerStateChanged.listen((state) {
         if (!_disposed &&
             _desiredBgmPlay &&
             (state == PlayerState.stopped || state == PlayerState.completed)) {
@@ -217,14 +224,24 @@ class KapibrewAudioEngine {
         }
       });
 
-      await _sfxPlayer.setAudioContext(sfxCtx);
-      await _sfxPlayer.setReleaseMode(ReleaseMode.stop);
+      final sfx = _sfxPlayer ??= AudioPlayer();
+      await sfx.setAudioContext(sfxCtx);
+      await sfx.setReleaseMode(ReleaseMode.stop);
 
       for (final key in ambientKeys) {
         final p = AudioPlayer();
         await p.setAudioContext(mediaCtx);
         await p.setReleaseMode(ReleaseMode.loop);
         _ambientPlayers[key] = p;
+        _ambientSubs[key] = p.onPlayerStateChanged.listen((state) {
+          if (!_disposed &&
+              _desiredAmbientActive &&
+              (_desiredAmbientVolumes[key] ?? 0.0) > 0.02 &&
+              (state == PlayerState.stopped || state == PlayerState.completed)) {
+            _ambientPlayingKeys.remove(key);
+            _ambientChain = _ambientChain.then((_) => _applyAmbientSync());
+          }
+        });
       }
     } catch (_) {
       _initFuture = null;
@@ -245,18 +262,20 @@ class KapibrewAudioEngine {
     if (_disposed) return;
     await init();
     if (_disposed) return;
+    final bgm = _bgmPlayer;
+    if (bgm == null) return;
     final shouldPlay = _desiredBgmPlay;
     try {
-      if (shouldPlay && (!_bgmPlaying || _bgmPlayer.state != PlayerState.playing)) {
-        if (_bgmPlayer.state == PlayerState.paused && _bgmPlayer.source != null) {
-          await _bgmPlayer.resume();
+      if (shouldPlay && (!_bgmPlaying || bgm.state != PlayerState.playing)) {
+        if (bgm.state == PlayerState.paused && bgm.source != null) {
+          await bgm.resume();
         } else {
-          await _bgmPlayer.play(AssetSource('audio/bgm_studio.wav'));
+          await bgm.play(AssetSource('audio/bgm_studio.wav'));
         }
         _bgmPlaying = true;
       } else if (!shouldPlay &&
-          (_bgmPlaying || _bgmPlayer.state == PlayerState.playing)) {
-        await _bgmPlayer.pause();
+          (_bgmPlaying || bgm.state == PlayerState.playing)) {
+        await bgm.pause();
         _bgmPlaying = false;
       }
     } catch (_) {}
@@ -265,23 +284,43 @@ class KapibrewAudioEngine {
   Future<void> syncAmbients({
     required bool active,
     required Map<String, double> volumes,
-  }) async {
+  }) {
+    _desiredAmbientActive = active;
+    _desiredAmbientVolumes = Map<String, double>.from(volumes);
+    _ambientChain = _ambientChain.then((_) => _applyAmbientSync());
+    return _ambientChain;
+  }
+
+  Future<void> _applyAmbientSync() async {
+    if (_disposed) return;
     await init();
+    if (_disposed) return;
+    final active = _desiredAmbientActive;
+    final volumes = _desiredAmbientVolumes;
     _ambientActive = active;
     for (final key in ambientKeys) {
+      if (_disposed) return;
       final p = _ambientPlayers[key];
       if (p == null) continue;
       final vol = (volumes[key] ?? 0.0).clamp(0.0, 1.0);
       try {
         if (active && vol > 0.02) {
           await p.setVolume(vol);
-          if (p.state != PlayerState.playing) {
-            await p.play(AssetSource('audio/$key.wav'));
+          if (!_ambientPlayingKeys.contains(key) ||
+              p.state != PlayerState.playing) {
+            if (p.state == PlayerState.paused && p.source != null) {
+              await p.resume();
+            } else {
+              await p.play(AssetSource('audio/$key.wav'));
+            }
+            _ambientPlayingKeys.add(key);
           }
         } else {
-          if (p.state == PlayerState.playing) {
+          if (_ambientPlayingKeys.contains(key) ||
+              p.state == PlayerState.playing) {
             await p.pause();
           }
+          _ambientPlayingKeys.remove(key);
         }
       } catch (_) {}
     }
@@ -293,9 +332,11 @@ class KapibrewAudioEngine {
     if (!enabled || _disposed) return;
     await init();
     if (_disposed) return;
+    final sfx = _sfxPlayer;
+    if (sfx == null) return;
     try {
-      await _sfxPlayer.stop();
-      await _sfxPlayer.play(AssetSource('audio/$name.wav'));
+      await sfx.stop();
+      await sfx.play(AssetSource('audio/$name.wav'));
     } catch (_) {}
   }
 
@@ -303,11 +344,16 @@ class KapibrewAudioEngine {
     _disposed = true;
     try {
       await _bgmStateSub?.cancel();
-      await _bgmPlayer.dispose();
-      await _sfxPlayer.dispose();
+      for (final sub in _ambientSubs.values) {
+        await sub.cancel();
+      }
+      _ambientSubs.clear();
+      await _bgmPlayer?.dispose();
+      await _sfxPlayer?.dispose();
       for (final p in _ambientPlayers.values) {
         await p.dispose();
       }
+      _ambientPlayers.clear();
     } catch (_) {}
   }
 }

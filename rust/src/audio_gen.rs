@@ -59,7 +59,20 @@ fn make_loop_seamless(buf: &mut [f32], crossfade_samples: usize) {
         let head = buf[i];
         buf[i] = head * fade_in + tail * fade_out;
     }
-    buf.iter_mut().take(n - cf).for_each(|_| {});
+}
+
+fn normalize_rms(buf: &mut [f32], target_rms: f32) {
+    if buf.is_empty() {
+        return;
+    }
+    let mean_sq = buf.iter().map(|&s| s * s).sum::<f32>() / (buf.len() as f32);
+    let rms = mean_sq.sqrt();
+    if rms > 1e-6 {
+        let gain = target_rms / rms;
+        for s in buf.iter_mut() {
+            *s = (*s * gain).clamp(-0.92, 0.92);
+        }
+    }
 }
 
 fn gen_rain(sr: u32, secs: usize) -> Vec<f32> {
@@ -69,33 +82,32 @@ fn gen_rain(sr: u32, secs: usize) -> Vec<f32> {
     let mut lp1 = 0.0f32;
     let mut lp2 = 0.0f32;
     let mut drop_env = 0.0f32;
-    let mut drop_phase = 0.0f32;
-    let mut drop_freq = 1200.0f32;
+    let mut drop_lp = 0.0f32;
 
     for (i, out) in buf.iter_mut().enumerate() {
         let white = rng.next_f32();
-        lp1 = lp1 * 0.86 + white * 0.14;
-        lp2 = lp2 * 0.95 + lp1 * 0.05;
-        let pattering = (lp1 - lp2) * 1.45 + lp2 * 0.55;
+        lp1 = lp1 * 0.84 + white * 0.16;
+        lp2 = lp2 * 0.94 + lp1 * 0.06;
+        let pattering = (lp1 - lp2) * 1.55 + lp2 * 0.65;
 
-        if drop_env < 0.002 && rng.next_unit() < 0.0018 {
-            drop_env = 0.14 + rng.next_unit() * 0.12;
-            drop_freq = 850.0 + rng.next_unit() * 1400.0;
-            drop_phase = 0.0;
+        if drop_env < 0.004 && rng.next_unit() < 0.0022 {
+            drop_env = 0.22 + rng.next_unit() * 0.18;
         }
-        let drop_sig = if drop_env > 0.001 {
-            drop_phase += 2.0 * PI * drop_freq / (sr as f32);
-            drop_env *= 0.9965;
-            drop_phase.sin() * drop_env
+        let drop_sig = if drop_env > 0.002 {
+            drop_lp = drop_lp * 0.65 + rng.next_f32() * 0.35;
+            drop_env *= 0.988;
+            drop_lp * drop_env
         } else {
             0.0
         };
 
-        let swell = 0.88 + 0.12 * ((2.0 * PI * (i as f32) / (total as f32)).sin());
-        *out = (pattering * 0.55 + drop_sig * 0.35) * swell;
+        let swell = 0.90 + 0.10 * ((2.0 * PI * (i as f32) / (total as f32)).sin());
+        *out = (pattering * 0.60 + drop_sig * 0.55) * swell;
     }
-    make_loop_seamless(&mut buf, sr as usize / 2);
-    buf.truncate(total - sr as usize / 2);
+    let cf = sr as usize / 2;
+    make_loop_seamless(&mut buf, cf);
+    buf.truncate(total - cf);
+    normalize_rms(&mut buf, 0.14);
     buf
 }
 
@@ -107,10 +119,12 @@ fn gen_brown_noise(sr: u32, secs: usize) -> Vec<f32> {
     for (i, out) in buf.iter_mut().enumerate() {
         acc = (acc * 0.992) + rng.next_f32() * 0.045;
         let breath = 0.92 + 0.08 * (2.0 * PI * (i as f32) / (total as f32)).sin();
-        *out = (acc * 2.2).clamp(-0.85, 0.85) * breath;
+        *out = (acc * 1.4).clamp(-0.85, 0.85) * breath;
     }
-    make_loop_seamless(&mut buf, sr as usize / 2);
-    buf.truncate(total - sr as usize / 2);
+    let cf = sr as usize / 2;
+    make_loop_seamless(&mut buf, cf);
+    buf.truncate(total - cf);
+    normalize_rms(&mut buf, 0.15);
     buf
 }
 
@@ -118,36 +132,42 @@ fn gen_forest(sr: u32, secs: usize) -> Vec<f32> {
     let total = sr as usize * secs;
     let mut rng = Rng(0x55AA33CC11997733);
     let mut buf = vec![0.0f32; total];
-    let mut breeze = 0.0f32;
+    let mut lp_fast = 0.0f32;
+    let mut lp_slow = 0.0f32;
     let mut chirp_env = 0.0f32;
     let mut chirp_phase = 0.0f32;
     let mut chirp_f0 = 2400.0f32;
     let mut chirp_age = 0.0f32;
 
     for (i, out) in buf.iter_mut().enumerate() {
-        breeze = breeze * 0.985 + rng.next_f32() * 0.032;
+        let white = rng.next_f32();
+        lp_fast = lp_fast * 0.82 + white * 0.18;
+        lp_slow = lp_slow * 0.97 + lp_fast * 0.03;
+        let leaf_rustle = (lp_fast - lp_slow) * 1.3 + lp_slow * 0.45;
         let wind_mod = 0.55 + 0.45 * (2.0 * PI * 2.0 * (i as f32) / (total as f32)).sin();
 
-        if chirp_env < 0.001 && rng.next_unit() < 0.00028 {
-            chirp_env = 0.16;
-            chirp_f0 = 2100.0 + rng.next_unit() * 1100.0;
+        if chirp_env < 0.001 && rng.next_unit() < 0.00035 {
+            chirp_env = 0.24;
+            chirp_f0 = 2200.0 + rng.next_unit() * 1200.0;
             chirp_age = 0.0;
             chirp_phase = 0.0;
         }
         let chirp = if chirp_env > 0.001 {
             chirp_age += 1.0 / (sr as f32);
-            let freq = chirp_f0 + (chirp_age * 4500.0).sin() * 320.0;
+            let freq = chirp_f0 + (chirp_age * 3800.0).sin() * 340.0;
             chirp_phase += 2.0 * PI * freq / (sr as f32);
-            chirp_env *= 0.9990;
+            chirp_env *= 0.9988;
             chirp_phase.sin() * chirp_env
         } else {
             0.0
         };
 
-        *out = breeze * 1.4 * wind_mod + chirp * 0.6;
+        *out = leaf_rustle * wind_mod * 0.9 + chirp * 0.75;
     }
-    make_loop_seamless(&mut buf, sr as usize / 2);
-    buf.truncate(total - sr as usize / 2);
+    let cf = sr as usize / 2;
+    make_loop_seamless(&mut buf, cf);
+    buf.truncate(total - cf);
+    normalize_rms(&mut buf, 0.14);
     buf
 }
 
@@ -156,31 +176,62 @@ fn gen_keyboard(sr: u32, secs: usize) -> Vec<f32> {
     let mut rng = Rng(0x1122334455667788);
     let mut buf = vec![0.0f32; total];
     let mut room = 0.0f32;
-    let mut next_tap = (sr as usize) / 4;
-    let mut tap_env = 0.0f32;
-    let mut tap_f = 900.0f32;
-    let mut tap_p = 0.0f32;
+    let mut next_tap = (sr as usize) / 6;
+    let mut click_env = 0.0f32;
+    let mut thock_env = 0.0f32;
+    let mut thock_f = 240.0f32;
+    let mut thock_p = 0.0f32;
+    let mut prev_white = 0.0f32;
+    let mut upstroke_at = usize::MAX;
+    let mut up_env = 0.0f32;
 
     for (i, out) in buf.iter_mut().enumerate() {
-        room = room * 0.98 + rng.next_f32() * 0.015;
+        let w = rng.next_f32();
+        let hp = (w - prev_white) * 0.5;
+        prev_white = w;
+        room = room * 0.97 + w * 0.01;
+
         if i >= next_tap {
-            tap_env = 0.25 + rng.next_unit() * 0.2;
-            tap_f = 620.0 + rng.next_unit() * 520.0;
-            tap_p = 0.0;
-            let step = (sr as f32 * (0.11 + rng.next_unit() * 0.28)) as usize;
-            next_tap = i + step.max(1800);
+            click_env = 0.55 + rng.next_unit() * 0.25;
+            thock_env = 0.45 + rng.next_unit() * 0.20;
+            thock_f = 190.0 + rng.next_unit() * 120.0;
+            thock_p = 0.0;
+            upstroke_at = i + (sr as usize / 22);
+            let pause_boost = if rng.next_unit() < 0.15 { 0.28 } else { 0.0 };
+            let step = (sr as f32 * (0.09 + rng.next_unit() * 0.16 + pause_boost)) as usize;
+            next_tap = i + step.max(1500);
         }
-        let key_sig = if tap_env > 0.002 {
-            tap_p += 2.0 * PI * tap_f / (sr as f32);
-            tap_env *= 0.992;
-            (tap_p.sin() * 0.6 + rng.next_f32() * 0.4) * tap_env
+
+        if i == upstroke_at {
+            up_env = 0.28;
+        }
+
+        let click = if click_env > 0.002 {
+            click_env *= 0.945;
+            (hp * 0.75 + w * 0.25) * click_env
         } else {
             0.0
         };
-        *out = room + key_sig * 0.55;
+        let thock = if thock_env > 0.002 {
+            thock_p += 2.0 * PI * thock_f / (sr as f32);
+            thock_env *= 0.968;
+            thock_p.sin() * thock_env
+        } else {
+            0.0
+        };
+        let up = if up_env > 0.002 {
+            up_env *= 0.93;
+            hp * up_env
+        } else {
+            0.0
+        };
+
+        *out = room + click + thock * 0.75 + up;
     }
-    make_loop_seamless(&mut buf, sr as usize / 3);
-    buf.truncate(total - sr as usize / 3);
+    let cf = sr as usize / 3;
+    make_loop_seamless(&mut buf, cf);
+    buf.truncate(total - cf);
+    normalize_rms(&mut buf, 0.13);
     buf
 }
 
@@ -188,16 +239,41 @@ fn gen_cafe_whisk(sr: u32, secs: usize) -> Vec<f32> {
     let total = sr as usize * secs;
     let mut rng = Rng(0xCAFEBABE12345678);
     let mut buf = vec![0.0f32; total];
-    let mut murmur = 0.0f32;
+    let mut warm = 0.0f32;
+    let mut lp_mid = 0.0f32;
+    let mut lp_low = 0.0f32;
+    let mut ceramic_p = 0.0f32;
+    let mut ceramic_env = 0.0f32;
+
     for (i, out) in buf.iter_mut().enumerate() {
-        murmur = murmur * 0.97 + rng.next_f32() * 0.04;
+        let w = rng.next_f32();
+        warm = warm * 0.97 + w * 0.012;
+        lp_mid = lp_mid * 0.80 + w * 0.20;
+        lp_low = lp_low * 0.94 + lp_mid * 0.06;
+        let froth_noise = (lp_mid - lp_low) * 2.0;
+
         let t = (i as f32) / (sr as f32);
-        let whisk_pulse = (2.0 * PI * 3.5 * t).sin().abs().powf(3.0);
-        let swish = rng.next_f32() * 0.05 * whisk_pulse;
-        *out = murmur * 0.8 + swish;
+        let whisk_cycle = (2.0 * PI * 2.0 * t).sin().abs().powf(1.8);
+        let swish = froth_noise * (0.18 + 0.82 * whisk_cycle);
+
+        if ceramic_env < 0.001 && rng.next_unit() < 0.00018 {
+            ceramic_env = 0.18;
+            ceramic_p = 0.0;
+        }
+        let clink = if ceramic_env > 0.001 {
+            ceramic_p += 2.0 * PI * 980.0 / (sr as f32);
+            ceramic_env *= 0.996;
+            ceramic_p.sin() * ceramic_env
+        } else {
+            0.0
+        };
+
+        *out = warm * 0.35 + swish * 0.85 + clink * 0.35;
     }
-    make_loop_seamless(&mut buf, sr as usize / 2);
-    buf.truncate(total - sr as usize / 2);
+    let cf = sr as usize / 2;
+    make_loop_seamless(&mut buf, cf);
+    buf.truncate(total - cf);
+    normalize_rms(&mut buf, 0.14);
     buf
 }
 
@@ -235,7 +311,9 @@ fn gen_bgm_studio(sr: u32) -> Vec<f32> {
             buf[idx] += sum * (0.7 + 0.3 * env);
         }
     }
-    make_loop_seamless(&mut buf, sr as usize / 2);
+    let cf = sr as usize / 2;
+    make_loop_seamless(&mut buf, cf);
+    buf.truncate(total - cf);
     buf
 }
 
