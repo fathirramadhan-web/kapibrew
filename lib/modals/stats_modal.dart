@@ -86,6 +86,14 @@ class _StatsModalState extends State<StatsModal> {
           year: _anchor.year,
           month: _anchor.month,
         );
+        final streakSource = _tab == 0
+            ? report
+            : ctrl.getStats(
+                periodCode: 0,
+                anchorYmd: ctrl.todayIso(),
+                year: DateTime.now().year,
+                month: DateTime.now().month,
+              );
 
         return Material(
           color: Colors.black54,
@@ -178,7 +186,7 @@ class _StatsModalState extends State<StatsModal> {
                           child: report.completedSessions == 0 &&
                                   report.failedSessions == 0
                               ? _emptyView(l10n, ctrl)
-                              : _populatedView(report, ctrl),
+                              : _populatedView(report, streakSource, ctrl),
                         ),
                       ],
                     ),
@@ -246,13 +254,16 @@ class _StatsModalState extends State<StatsModal> {
             borderRadius: BorderRadius.circular(18),
           ),
           alignment: Alignment.center,
-          child: Text(
-            label,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: active ? Colors.white : KapiColors.inkEspresso,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w800,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              maxLines: 1,
+              style: TextStyle(
+                color: active ? Colors.white : KapiColors.inkEspresso,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
         ),
@@ -313,7 +324,11 @@ class _StatsModalState extends State<StatsModal> {
     );
   }
 
-  Widget _populatedView(StatsReport report, AppController ctrl) {
+  Widget _populatedView(
+    StatsReport report,
+    StatsReport streakSource,
+    AppController ctrl,
+  ) {
     return SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -351,7 +366,7 @@ class _StatsModalState extends State<StatsModal> {
               Expanded(
                 child: _kpiTile(
                   'Current Streak',
-                  '${report.currentStreakDays}d',
+                  '${streakSource.currentStreakDays}d',
                   KapiColors.oatSurface,
                 ),
               ),
@@ -359,7 +374,7 @@ class _StatsModalState extends State<StatsModal> {
               Expanded(
                 child: _kpiTile(
                   'Best Streak',
-                  '${report.bestStreakDays}d',
+                  '${streakSource.bestStreakDays}d',
                   KapiColors.oatSurface,
                 ),
               ),
@@ -414,12 +429,15 @@ class _StatsModalState extends State<StatsModal> {
                               children: [
                                 CraftItemArt(tierId: c.tierId, size: 22),
                                 const SizedBox(width: 6),
-                                Text(
-                                  '${c.name} x${c.count}',
-                                  style: const TextStyle(
-                                    color: KapiColors.inkEspresso,
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 12,
+                                Flexible(
+                                  child: Text(
+                                    '${c.name} x${c.count}',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: KapiColors.inkEspresso,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 12,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -515,6 +533,8 @@ class _StatsModalState extends State<StatsModal> {
         children: [
           Text(
             label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               color: KapiColors.inkCocoa,
               fontSize: 11,
@@ -522,12 +542,17 @@ class _StatsModalState extends State<StatsModal> {
             ),
           ),
           const SizedBox(height: 3),
-          Text(
-            val,
-            style: const TextStyle(
-              color: KapiColors.inkEspresso,
-              fontSize: 17,
-              fontWeight: FontWeight.w900,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              val,
+              maxLines: 1,
+              style: const TextStyle(
+                color: KapiColors.inkEspresso,
+                fontSize: 17,
+                fontWeight: FontWeight.w900,
+              ),
             ),
           ),
         ],
@@ -536,13 +561,24 @@ class _StatsModalState extends State<StatsModal> {
   }
 
   Widget _barChartCard(StatsReport report) {
+    final List<StatsBucket> displayBuckets;
+    if (_tab == 1 && report.buckets.length == 24) {
+      displayBuckets = [
+        for (int i = 0; i < 24; i += 2)
+          StatsBucket(
+            label: report.buckets[i].label,
+            minutes: report.buckets[i].minutes + report.buckets[i + 1].minutes,
+            sessions:
+                report.buckets[i].sessions + report.buckets[i + 1].sessions,
+          ),
+      ];
+    } else {
+      displayBuckets = report.buckets;
+    }
     final maxMin = math.max(
       1,
-      report.buckets.fold<int>(0, (m, b) => math.max(m, b.minutes)),
+      displayBuckets.fold<int>(0, (m, b) => math.max(m, b.minutes)),
     );
-    final displayBuckets = _tab == 1
-        ? report.buckets.where((b) => int.parse(b.label) % 2 == 0).toList()
-        : report.buckets;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(14),
@@ -575,17 +611,21 @@ class _StatsModalState extends State<StatsModal> {
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
                         if (b.minutes > 0)
-                          Text(
-                            '${b.minutes}',
-                            style: const TextStyle(
-                              fontSize: 9.5,
-                              color: KapiColors.inkCocoa,
-                              fontWeight: FontWeight.w700,
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              '${b.minutes}',
+                              maxLines: 1,
+                              style: const TextStyle(
+                                fontSize: 9.5,
+                                color: KapiColors.inkCocoa,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         const SizedBox(height: 2),
                         Container(
-                          height: (84 * frac).clamp(4.0, 84.0),
+                          height: (78 * frac).clamp(4.0, 78.0),
                           decoration: BoxDecoration(
                             color: b.minutes > 0
                                 ? KapiColors.matchaMain
@@ -594,12 +634,16 @@ class _StatsModalState extends State<StatsModal> {
                           ),
                         ),
                         const SizedBox(height: 4),
-                        Text(
-                          b.label,
-                          style: const TextStyle(
-                            fontSize: 9.5,
-                            color: KapiColors.inkCocoa,
-                            fontWeight: FontWeight.w700,
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            b.label,
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontSize: 9.5,
+                              color: KapiColors.inkCocoa,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ],
