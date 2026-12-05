@@ -17,21 +17,46 @@ class FocusActiveScreen extends StatefulWidget {
 class _FocusActiveScreenState extends State<FocusActiveScreen> {
   double _holdProgress = 0.0;
   Timer? _holdTimer;
+  BuildContext? _activeDialogContext;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_onControllerChanged);
+  }
+
+  void _onControllerChanged() {
+    if (!mounted) return;
+    if (widget.controller.phase != ActivePhase.focus) {
+      _holdTimer?.cancel();
+      _dismissActiveDialog();
+    }
+  }
+
+  void _dismissActiveDialog() {
+    final dialogCtx = _activeDialogContext;
+    if (dialogCtx != null && dialogCtx.mounted) {
+      _activeDialogContext = null;
+      Navigator.of(dialogCtx).pop();
+    }
+  }
 
   @override
   void dispose() {
+    widget.controller.removeListener(_onControllerChanged);
     _holdTimer?.cancel();
+    _activeDialogContext = null;
     super.dispose();
   }
 
   void _startHold() {
-    _holdTimer?.cancel();
+    if (_holdTimer?.isActive == true) return;
     _holdTimer = Timer.periodic(const Duration(milliseconds: 50), (t) {
       if (!mounted) {
         t.cancel();
         return;
       }
-      setState(() => _holdProgress += 0.04);
+      setState(() => _holdProgress = (_holdProgress + 0.04).clamp(0.0, 1.0));
       if (_holdProgress >= 1.0) {
         t.cancel();
         _holdProgress = 0.0;
@@ -46,7 +71,9 @@ class _FocusActiveScreenState extends State<FocusActiveScreen> {
 
   void _cancelHold() {
     _holdTimer?.cancel();
-    setState(() => _holdProgress = 0.0);
+    if (_holdProgress != 0.0 && mounted) {
+      setState(() => _holdProgress = 0.0);
+    }
   }
 
   Future<void> _showStopConfirmation() async {
@@ -54,7 +81,9 @@ class _FocusActiveScreenState extends State<FocusActiveScreen> {
     final l10n = L10n(ctrl.state.settings.language);
     await showDialog(
       context: context,
-      builder: (ctx) => Dialog(
+      builder: (ctx) {
+        _activeDialogContext = ctx;
+        return Dialog(
         backgroundColor: Colors.transparent,
         child: Stack(
           clipBehavior: Clip.none,
@@ -131,15 +160,19 @@ class _FocusActiveScreenState extends State<FocusActiveScreen> {
             ),
           ],
         ),
-      ),
+      );
+      },
     );
+    _activeDialogContext = null;
   }
 
   Future<void> _showAmbientMixer() async {
     widget.controller.playTapFeedback();
     await showDialog(
       context: context,
-      builder: (ctx) => AnimatedBuilder(
+      builder: (ctx) {
+        _activeDialogContext = ctx;
+        return AnimatedBuilder(
         animation: widget.controller,
         builder: (_, __) {
           final ctrl = widget.controller;
@@ -324,8 +357,10 @@ class _FocusActiveScreenState extends State<FocusActiveScreen> {
             ),
           );
         },
-      ),
+      );
+      },
     );
+    _activeDialogContext = null;
   }
 
   @override
@@ -459,39 +494,44 @@ class _FocusActiveScreenState extends State<FocusActiveScreen> {
                     ),
                   ],
                   const Spacer(flex: 3),
-                  GestureDetector(
-                    onLongPressStart: (_) => _startHold(),
-                    onLongPressEnd: (_) => _cancelHold(),
-                    onTapDown: (_) => _startHold(),
-                    onTapUp: (_) => _cancelHold(),
-                    onTapCancel: _cancelHold,
-                    child: Column(
-                      children: [
-                        if (_holdProgress > 0)
-                          SizedBox(
-                            width: 190,
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(10),
-                              child: LinearProgressIndicator(
-                                value: _holdProgress,
-                                minHeight: 8,
-                                backgroundColor: KapiColors.warmSand,
-                                color: KapiColors.coralMain,
+                  Listener(
+                    behavior: HitTestBehavior.opaque,
+                    onPointerDown: (_) => _startHold(),
+                    onPointerUp: (_) => _cancelHold(),
+                    onPointerCancel: (_) => _cancelHold(),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      child: Column(
+                        children: [
+                          if (_holdProgress > 0)
+                            SizedBox(
+                              width: 190,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: LinearProgressIndicator(
+                                  value: _holdProgress,
+                                  minHeight: 8,
+                                  backgroundColor: KapiColors.warmSand,
+                                  color: KapiColors.coralMain,
+                                ),
                               ),
                             ),
+                          const SizedBox(height: 8),
+                          Text(
+                            ctrl.inGracePeriod
+                                ? '${l10n.t('hold_cancel')} ${ctrl.graceSecondsLeft}'
+                                : l10n.t('hold_stop'),
+                            style: const TextStyle(
+                              color: KapiColors.inkCocoa,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
-                        const SizedBox(height: 8),
-                        Text(
-                          ctrl.inGracePeriod
-                              ? '${l10n.t('hold_cancel')} ${ctrl.graceSecondsLeft}'
-                              : l10n.t('hold_stop'),
-                          style: const TextStyle(
-                            color: KapiColors.inkCocoa,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 14),
@@ -514,42 +554,53 @@ class FocusResultScreen extends StatelessWidget {
     final outcome = controller.lastOutcome;
     final l10n = L10n(controller.state.settings.language);
     final success = outcome?.session.completed == true;
+    final trayWasFull = outcome?.trayWasFull == true;
     final tray = controller.state.tray;
 
     return Scaffold(
       backgroundColor: KapiColors.sageFocusBg,
       body: SafeArea(
-        child: SizedBox(
-          width: double.infinity,
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 22,
-                  vertical: 14,
-                ),
-                decoration: BoxDecoration(
-                  color: KapiColors.creamPaper,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: KapiColors.inkEspresso, width: 2),
-                ),
-                child: Text(
-                  success
-                      ? 'We baked ${outcome?.trayItem?.name ?? 'a treat'}! '
-                          'Ship your box to collect +${outcome?.session.leavesEarned ?? 0} Leaves & +${outcome?.session.yuzuEarned ?? 0} Yuzu!'
-                      : 'It is okay, we... we tried...',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: KapiColors.inkEspresso,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: constraints.maxHeight,
+                minWidth: constraints.maxWidth,
               ),
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 22,
+                          vertical: 14,
+                        ),
+                        decoration: BoxDecoration(
+                          color: KapiColors.creamPaper,
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(
+                            color: KapiColors.inkEspresso,
+                            width: 2,
+                          ),
+                        ),
+                        child: Text(
+                          success
+                              ? (trayWasFull
+                                  ? 'Focus complete! Your Bakery Box is full (6/6) — ship your box to make room for new treats!'
+                                  : 'We baked ${outcome?.trayItem?.name ?? 'a treat'}! '
+                                      'Ship your box to collect +${outcome?.session.leavesEarned ?? 0} Leaves & +${outcome?.session.yuzuEarned ?? 0} Yuzu!')
+                              : 'It is okay, we... we tried...',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: KapiColors.inkEspresso,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
               const SizedBox(height: 10),
               CapybaraCharacter(
                 skinId: controller.state.activeSkin,
@@ -616,7 +667,7 @@ class FocusResultScreen extends StatelessWidget {
                   },
                 ),
               ),
-              const Spacer(),
+              const SizedBox(height: 18),
               if (success) ...[
                 KapiPillowButton(
                   width: 210,
@@ -641,11 +692,12 @@ class FocusResultScreen extends StatelessWidget {
                   label: l10n.t('home'),
                   onTap: controller.returnHomeFromResultOrBreakSetup,
                 ),
-              const Spacer(),
             ],
           ),
         ),
       ),
+    ),
+    ),
     ),
     );
   }

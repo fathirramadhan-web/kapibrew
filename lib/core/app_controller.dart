@@ -17,6 +17,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   final RustBridge rust;
   final NativeBridge native;
   final KapibrewAudioEngine audio;
+  final DateTime Function() _now;
 
   late AppState _state;
   late CatalogSnapshot _catalog;
@@ -48,9 +49,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     RustBridge? rustBridge,
     NativeBridge? nativeBridge,
     KapibrewAudioEngine? audioEngine,
+    DateTime Function()? clock,
   })  : rust = rustBridge ?? RustBridge(),
         native = nativeBridge ?? NativeBridge(),
-        audio = audioEngine ?? KapibrewAudioEngine();
+        audio = audioEngine ?? KapibrewAudioEngine(),
+        _now = clock ?? DateTime.now;
 
   bool get ready => _ready;
   AppState get state => _state;
@@ -83,7 +86,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   int get graceSecondsLeft => (10 - _elapsedSec).clamp(0, 10);
 
   String todayIso([DateTime? dt]) {
-    final d = dt ?? DateTime.now();
+    final d = dt ?? _now();
     return '${d.year.toString().padLeft(4, '0')}-'
         '${d.month.toString().padLeft(2, '0')}-'
         '${d.day.toString().padLeft(2, '0')}';
@@ -126,8 +129,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  @visibleForTesting
+  void tickForTest() => _onTick();
+
   void _onTick() {
-    final now = DateTime.now().millisecondsSinceEpoch;
+    final now = _now().millisecondsSinceEpoch;
     if (_phase == ActivePhase.focus) {
       final elapsed = ((now - _startedAtMs) / 1000).floor().clamp(0, 120 * 60);
       _elapsedSec = elapsed;
@@ -190,17 +196,24 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }) async {
     playTapFeedback();
     final token = ++_focusEpoch;
-    final nowDt = DateTime.now();
+    final wasBreaking = _phase == ActivePhase.breaking || _breakRemainingSec > 0;
+    final nowDt = _now();
     _activeMode = mode;
     _targetSec = (durationMinutes.clamp(5, 120)) * 60;
     _startedAtMs = nowDt.millisecondsSinceEpoch;
     _elapsedSec = 0;
+    _breakRemainingSec = 0;
     _lastOutcome = null;
     _phase = ActivePhase.focus;
 
     final updated = _state.settings.copyWith(defaultFocusMin: durationMinutes);
     _state = rust.updateSettings(updated);
     notifyListeners();
+
+    if (wasBreaking) {
+      await native.cancelTimerNotification('break');
+      if (_focusEpoch != token || _phase != ActivePhase.focus) return;
+    }
 
     await native.requestNotificationPermission();
     if (_focusEpoch != token || _phase != ActivePhase.focus) return;
@@ -274,7 +287,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> _finishFocus({required bool completed}) async {
     await _cleanupFocusServices();
-    final nowDt = DateTime.now();
+    final nowDt = _now();
     final actual = _activeMode == TimerMode.countDown && completed
         ? _targetSec
         : _elapsedSec;
@@ -322,7 +335,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     playTapFeedback();
     final mins = minutes.clamp(1, 30);
     _breakTargetSec = mins * 60;
-    _breakStartedAtMs = DateTime.now().millisecondsSinceEpoch;
+    _breakStartedAtMs = _now().millisecondsSinceEpoch;
     _breakRemainingSec = _breakTargetSec;
     _phase = ActivePhase.breaking;
     _state = rust.updateSettings(_state.settings.copyWith(defaultBreakMin: mins));
@@ -485,7 +498,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       _state = rust.submitFeedback(
         category,
         message,
-        DateTime.now().millisecondsSinceEpoch,
+        _now().millisecondsSinceEpoch,
       );
       showToast('Thank you! Feedback saved locally.');
       notifyListeners();
