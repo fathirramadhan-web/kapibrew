@@ -6,8 +6,12 @@ import 'package:kapibrew/core/app_controller.dart';
 import 'package:kapibrew/core/models.dart';
 import 'package:kapibrew/core/native_bridge.dart';
 import 'package:kapibrew/main.dart';
+import 'package:kapibrew/modals/bakery_box_modal.dart';
+import 'package:kapibrew/modals/decor_modal.dart';
+import 'package:kapibrew/modals/profile_and_settings_modals.dart';
 import 'package:kapibrew/modals/stats_modal.dart';
 import 'package:kapibrew/screens/focus_active_screen.dart';
+import 'package:kapibrew/screens/home_screen.dart';
 
 class _SilentAudio extends KapibrewAudioEngine {
   @override
@@ -251,6 +255,135 @@ void main() {
         find.textContaining('Bakery Box is full (6/6)'),
         findsOneWidget,
         reason: 'Full tray result must not claim treat was added to box',
+      );
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    } finally {
+      ctrl.dispose();
+      tmp.deleteSync(recursive: true);
+    }
+  });
+
+  testWidgets('Compact 360dp screens render HomeScreen, ProfileModal (EN/ID), and BakeryBoxModal without overflow', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(720, 1280); // 360x640 logical dp
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final tmp = Directory.systemTemp.createTempSync('kapibrew_compact_ui_');
+    final ctrl = AppController(
+      nativeBridge: _StubNative(),
+      audioEngine: _SilentAudio(),
+    );
+    try {
+      await tester.runAsync(() async {
+        await ctrl.initialize(overrideDir: tmp.path);
+        for (var i = 0; i < 6; i++) {
+          ctrl.rust.recordSession(
+            startedAtMs: i * 100000,
+            endedAtMs: i * 100000 + 600000,
+            dateKey: '2026-12-06',
+            hour: 9,
+            mode: TimerMode.countDown,
+            targetSec: 600,
+            actualSec: 600,
+            completed: true,
+          );
+        }
+        ctrl.completeOnboarding('MatchaCapybaraStudio');
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(home: HomeScreen(controller: ctrl)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('MatchaCapybaraStudio'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(
+        MaterialApp(home: ProfileModal(controller: ctrl)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.takeException(), isNull);
+
+      await tester.runAsync(() async {
+        await ctrl.updateSettings(ctrl.state.settings.copyWith(language: 'id'));
+      });
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(
+        MaterialApp(home: BakeryBoxModal(controller: ctrl)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    } finally {
+      ctrl.dispose();
+      tmp.deleteSync(recursive: true);
+    }
+  });
+
+  testWidgets('DecorStudioModal system back exits preview cleanly instead of leaving stale preview state', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(720, 1560); // 360x780 logical dp
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final tmp = Directory.systemTemp.createTempSync('kapibrew_decor_back_');
+    final ctrl = AppController(
+      nativeBridge: _StubNative(),
+      audioEngine: _SilentAudio(),
+    );
+    try {
+      await tester.runAsync(() async {
+        await ctrl.initialize(overrideDir: tmp.path);
+        ctrl.completeOnboarding('Kapi');
+      });
+
+      await tester.pumpWidget(KapibrewApp(controller: ctrl, skipSplash: true));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      await tester.tap(find.text('Decor'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.byType(DecorStudioModal), findsOneWidget);
+
+      // Select Case tab and pick an unequipped case so Preview button appears.
+      await tester.tap(find.text('Case'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.text('Sakura Cafe'));
+      await tester.pump();
+
+      await tester.tap(find.text('Preview'));
+      await tester.pump();
+      expect(ctrl.isInPreview, isTrue);
+      expect(find.text('Close Preview'), findsOneWidget);
+
+      // Simulate system Back press while Preview mode is active.
+      final modalCtx = tester.element(find.byType(DecorStudioModal));
+      Navigator.of(modalCtx).maybePop();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      expect(
+        ctrl.isInPreview,
+        isFalse,
+        reason: 'System back during preview must clear preview state',
+      );
+      expect(
+        find.byType(DecorStudioModal),
+        findsOneWidget,
+        reason: 'System back during preview should return to Decor Studio before closing it',
       );
       expect(tester.takeException(), isNull);
 

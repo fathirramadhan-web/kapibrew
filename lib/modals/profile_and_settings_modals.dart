@@ -25,13 +25,15 @@ class ProfileModal extends StatelessWidget {
 
         return Material(
           color: Colors.black54,
-          child: Center(
-            child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 24),
-              constraints: const BoxConstraints(maxWidth: 400),
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
+          child: SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(18, 28, 18, 20),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 400),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.fromLTRB(20, 34, 20, 22),
@@ -205,6 +207,8 @@ class ProfileModal extends StatelessWidget {
               ),
             ),
           ),
+        ),
+        ),
         );
       },
     );
@@ -214,16 +218,20 @@ class ProfileModal extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            k,
-            style: const TextStyle(
-              color: KapiColors.inkCocoa,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
+          Expanded(
+            child: Text(
+              k,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: KapiColors.inkCocoa,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
+          const SizedBox(width: 6),
           Text(
             v,
             style: const TextStyle(

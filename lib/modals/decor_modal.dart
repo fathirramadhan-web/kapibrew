@@ -57,8 +57,8 @@ class _DecorStudioModalState extends State<DecorStudioModal> {
         final effectiveCase = ctrl.previewCaseId ?? state.activeCase;
         final effectiveSkin = ctrl.previewSkinId ?? state.activeSkin;
 
-        if (ctrl.isInPreview) {
-          return Scaffold(
+        final Widget page = ctrl.isInPreview
+            ? Scaffold(
             backgroundColor: Colors.transparent,
             body: SkyBackdrop(
               phase: phase,
@@ -125,10 +125,8 @@ class _DecorStudioModalState extends State<DecorStudioModal> {
                 ),
               ),
             ),
-          );
-        }
-
-        return Scaffold(
+          )
+            : Scaffold(
           backgroundColor: Colors.transparent,
           body: SkyBackdrop(
             phase: phase,
@@ -275,6 +273,16 @@ class _DecorStudioModalState extends State<DecorStudioModal> {
             ),
           ),
         );
+
+        return PopScope(
+          canPop: !ctrl.isInPreview,
+          onPopInvokedWithResult: (didPop, _) {
+            if (ctrl.isInPreview) {
+              ctrl.closeDecorPreview();
+            }
+          },
+          child: page,
+        );
       },
     );
   }
@@ -322,6 +330,8 @@ class _DecorStudioModalState extends State<DecorStudioModal> {
           alignment: Alignment.center,
           child: Text(
             label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: active ? Colors.white : KapiColors.inkEspresso,
               fontWeight: FontWeight.w800,

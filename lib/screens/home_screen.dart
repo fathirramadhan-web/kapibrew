@@ -108,106 +108,116 @@ class _HomeScreenState extends State<HomeScreen> {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            GestureDetector(
-                              onTap: () {
-                                ctrl.playTapFeedback();
-                                showDialog(
-                                  context: context,
-                                  barrierColor: Colors.transparent,
-                                  builder: (_) => ProfileModal(controller: ctrl),
-                                );
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: KapiColors.creamPaper,
-                                  borderRadius: BorderRadius.circular(18),
-                                  border: Border.all(
-                                    color: KapiColors.inkEspresso,
-                                    width: 2,
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              GestureDetector(
+                                onTap: () {
+                                  ctrl.playTapFeedback();
+                                  showDialog(
+                                    context: context,
+                                    barrierColor: Colors.transparent,
+                                    builder: (_) => ProfileModal(controller: ctrl),
+                                  );
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 5,
                                   ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      state.companionName,
-                                      style: const TextStyle(
-                                        color: KapiColors.inkEspresso,
-                                        fontWeight: FontWeight.w900,
-                                        fontSize: 15,
-                                      ),
+                                  decoration: BoxDecoration(
+                                    color: KapiColors.creamPaper,
+                                    borderRadius: BorderRadius.circular(18),
+                                    border: Border.all(
+                                      color: KapiColors.inkEspresso,
+                                      width: 2,
                                     ),
-                                    const SizedBox(width: 8),
-                                    const Icon(
-                                      Icons.edit_rounded,
-                                      size: 16,
-                                      color: KapiColors.yuzuDeep,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xCC3C446B),
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    phase == DayPhase.night
-                                        ? Icons.nightlight_round
-                                        : (phase == DayPhase.sunset
-                                            ? Icons.wb_twilight_rounded
-                                            : Icons.wb_sunny_rounded),
-                                    size: 20,
-                                    color: KapiColors.yuzuGold,
                                   ),
-                                  const SizedBox(width: 6),
-                                  Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Text(
-                                        _formatClock(_now),
-                                        style: const TextStyle(
-                                          color: KapiColors.creamPaper,
-                                          fontWeight: FontWeight.w800,
-                                          fontSize: 12.5,
+                                      Flexible(
+                                        child: Text(
+                                          state.companionName,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: KapiColors.inkEspresso,
+                                            fontWeight: FontWeight.w900,
+                                            fontSize: 15,
+                                          ),
                                         ),
                                       ),
-                                      Text(
-                                        _formatShortDate(_now),
-                                        style: const TextStyle(
-                                          color: Color(0xFFE0D8C8),
-                                          fontWeight: FontWeight.w600,
-                                          fontSize: 11,
-                                        ),
+                                      const SizedBox(width: 6),
+                                      const Icon(
+                                        Icons.edit_rounded,
+                                        size: 16,
+                                        color: KapiColors.yuzuDeep,
                                       ),
                                     ],
                                   ),
-                                ],
+                                ),
                               ),
-                            ),
-                          ],
+                              const SizedBox(height: 6),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xCC3C446B),
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        phase == DayPhase.night
+                                            ? Icons.nightlight_round
+                                            : (phase == DayPhase.sunset
+                                                ? Icons.wb_twilight_rounded
+                                                : Icons.wb_sunny_rounded),
+                                        size: 20,
+                                        color: KapiColors.yuzuGold,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            _formatClock(_now),
+                                            style: const TextStyle(
+                                              color: KapiColors.creamPaper,
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 12.5,
+                                            ),
+                                          ),
+                                          Text(
+                                            _formatShortDate(_now),
+                                            style: const TextStyle(
+                                              color: Color(0xFFE0D8C8),
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 11,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        const Spacer(),
+                        const SizedBox(width: 8),
                         Row(
                           children: [
                             _currencyPill(
-                              icon: const CurrencyLeafIcon(size: 19),
+                              icon: const CurrencyLeafIcon(size: 18),
                               value: state.leaves,
                               onTap: () {
                                 ctrl.playTapFeedback();
@@ -216,9 +226,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                 );
                               },
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: 6),
                             _currencyPill(
-                              icon: const CurrencyYuzuIcon(size: 19),
+                              icon: const CurrencyYuzuIcon(size: 18),
                               value: state.yuzu,
                               onTap: () {
                                 ctrl.playTapFeedback();
@@ -227,7 +237,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 );
                               },
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: 6),
                             GestureDetector(
                               onTap: () {
                                 ctrl.playTapFeedback();
@@ -238,8 +248,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                 );
                               },
                               child: Container(
-                                width: 42,
-                                height: 42,
+                                width: 40,
+                                height: 40,
                                 decoration: BoxDecoration(
                                   color: KapiColors.yuzuGold,
                                   shape: BoxShape.circle,
@@ -481,7 +491,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
         decoration: BoxDecoration(
           color: KapiColors.creamPaper,
           borderRadius: BorderRadius.circular(18),

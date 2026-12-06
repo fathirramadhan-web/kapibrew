@@ -19,11 +19,13 @@ class BakeryBoxModal extends StatelessWidget {
 
         return Material(
           color: Colors.black54,
-          child: Center(
-            child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 34),
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
+          child: SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Container(
@@ -107,6 +109,8 @@ class BakeryBoxModal extends StatelessWidget {
                             children: [
                               Text(
                                 controller.state.companionName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   color: KapiColors.inkEspresso,
                                   fontSize: 22,
@@ -292,6 +296,8 @@ class BakeryBoxModal extends StatelessWidget {
               ),
             ),
           ),
+        ),
+        ),
         );
       },
     );
