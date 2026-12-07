@@ -25,6 +25,7 @@ import android.widget.TextView
 class DeepFocusService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var allowedPackages: Set<String> = emptySet()
+    private var endEpochMs: Long = 0L
     private var defaultLauncherPkg: String? = null
     private var overlayView: View? = null
     private var isMonitoring = false
@@ -32,6 +33,12 @@ class DeepFocusService : Service() {
     private val pollRunnable = object : Runnable {
         override fun run() {
             if (!isMonitoring) return
+            if (endEpochMs > 0L && System.currentTimeMillis() >= endEpochMs) {
+                clearPersistedState()
+                stopMonitoring()
+                stopSelf()
+                return
+            }
             checkForegroundApp()
             handler.postDelayed(this, 1100)
         }
@@ -41,16 +48,22 @@ class DeepFocusService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
+            clearPersistedState()
             stopMonitoring()
             stopSelf()
             return START_NOT_STICKY
         }
 
-        val list = intent?.getStringArrayListExtra(EXTRA_ALLOWED) ?: arrayListOf()
-        allowedPackages = list.toSet()
-        defaultLauncherPkg = resolveLauncherPackage()
-        isMonitoring = true
+        if (intent != null) {
+            val list = intent.getStringArrayListExtra(EXTRA_ALLOWED) ?: arrayListOf()
+            allowedPackages = list.toSet()
+            endEpochMs = intent.getLongExtra(EXTRA_END_MS, 0L)
+            persistState(allowedPackages, endEpochMs)
+        } else {
+            restorePersistedState()
+        }
 
+        defaultLauncherPkg = resolveLauncherPackage()
         startForeground(
             4001,
             NotificationHelper.buildServiceNotification(
@@ -60,12 +73,21 @@ class DeepFocusService : Service() {
             )
         )
 
+        if (endEpochMs > 0L && System.currentTimeMillis() >= endEpochMs) {
+            clearPersistedState()
+            stopMonitoring()
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
+        isMonitoring = true
         handler.removeCallbacks(pollRunnable)
         handler.post(pollRunnable)
         return START_STICKY
     }
 
     override fun onDestroy() {
+        clearPersistedState()
         stopMonitoring()
         super.onDestroy()
     }
@@ -74,6 +96,28 @@ class DeepFocusService : Service() {
         isMonitoring = false
         handler.removeCallbacks(pollRunnable)
         hideOverlay()
+    }
+
+    private fun persistState(allowed: Set<String>, endMs: Long) {
+        getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putStringSet(KEY_ALLOWED, allowed)
+            .putLong(KEY_END_MS, endMs)
+            .apply()
+    }
+
+    private fun restorePersistedState() {
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        allowedPackages = prefs.getStringSet(KEY_ALLOWED, emptySet())?.toSet() ?: emptySet()
+        endEpochMs = prefs.getLong(KEY_END_MS, 0L)
+    }
+
+    private fun clearPersistedState() {
+        getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .remove(KEY_ALLOWED)
+            .remove(KEY_END_MS)
+            .apply()
     }
 
     private fun resolveLauncherPackage(): String? {
@@ -230,5 +274,9 @@ class DeepFocusService : Service() {
     companion object {
         const val ACTION_STOP = "com.fathirramadhan.kapibrew.STOP_DEEP_FOCUS"
         const val EXTRA_ALLOWED = "allowed_packages"
+        const val EXTRA_END_MS = "end_epoch_ms"
+        private const val PREFS_NAME = "kapibrew_deep_focus"
+        private const val KEY_ALLOWED = "allowed_packages"
+        private const val KEY_END_MS = "end_epoch_ms"
     }
 }

@@ -450,11 +450,19 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     _state = rust.updateSettings(next);
     final applied = _state.settings;
     notifyListeners();
+    await _syncSideEffectsForSettings(prev, applied, forceAll: false);
+  }
 
-    if (applied.screenAlwaysOn != prev.screenAlwaysOn) {
+  Future<void> _syncSideEffectsForSettings(
+    AppSettings prev,
+    AppSettings applied, {
+    required bool forceAll,
+  }) async {
+    if (forceAll || applied.screenAlwaysOn != prev.screenAlwaysOn) {
       await native.setKeepScreenOn(applied.screenAlwaysOn);
     }
-    if (applied.musicEnabled != prev.musicEnabled ||
+    if (forceAll ||
+        applied.musicEnabled != prev.musicEnabled ||
         applied.playMusicInBackground != prev.playMusicInBackground) {
       await audio.syncBgm(
         enabled: applied.musicEnabled,
@@ -463,10 +471,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       );
     }
     if (_phase == ActivePhase.focus &&
-        !_ambientMapsEqual(applied.ambientVolumes, prev.ambientVolumes)) {
+        (forceAll ||
+            !_ambientMapsEqual(applied.ambientVolumes, prev.ambientVolumes))) {
       await audio.syncAmbients(active: true, volumes: applied.ambientVolumes);
     }
-    final reminderChanged = applied.reminderEnabled != prev.reminderEnabled ||
+    final reminderChanged = forceAll ||
+        applied.reminderEnabled != prev.reminderEnabled ||
         applied.reminderHour != prev.reminderHour ||
         applied.reminderMinute != prev.reminderMinute;
     if (reminderChanged) {
@@ -522,13 +532,29 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       type: FileType.custom,
       allowedExtensions: ['json'],
     );
-    if (res == null || res.files.single.path == null) return false;
+    if (res == null || res.files.isEmpty || res.files.single.path == null) {
+      return false;
+    }
     final raw = await File(res.files.single.path!).readAsString();
+    return importBackupFromJson(raw);
+  }
+
+  @visibleForTesting
+  Future<bool> importBackupFromJson(String raw) async {
+    final prevSettings = _state.settings;
     try {
       _state = rust.importBackup(raw);
-      await native.setKeepScreenOn(_state.settings.screenAlwaysOn);
+      _previewSlot = null;
+      _previewItemId = null;
+      _previewCaseId = null;
+      _previewSkinId = null;
       showToast('Backup restored successfully!');
       notifyListeners();
+      await _syncSideEffectsForSettings(
+        prevSettings,
+        _state.settings,
+        forceAll: true,
+      );
       return true;
     } catch (e) {
       showToast(e.toString().replaceFirst('Exception: ', ''));

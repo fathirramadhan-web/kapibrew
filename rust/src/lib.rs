@@ -530,6 +530,50 @@ mod tests {
     }
 
     #[test]
+    fn test_backup_import_sanitizes_invalid_fields() {
+        let mut st = new_default_state("2026-12-07");
+        st.active_skin = "missing_skin".into();
+        st.active_case = "missing_case".into();
+        st.unlocked_skins = vec!["bogus_skin".into()];
+        st.unlocked_cases = vec!["bogus_case".into()];
+        st.equipped_decor.insert(1, "bad_decor".into());
+        st.equipped_decor.insert(12, "wrong_window".into());
+        st.equipped_decor.insert(99, "slot1_oat".into());
+        st.settings.default_focus_min = 999;
+        st.settings.default_break_min = 0;
+        st.settings.ambient_volumes.clear();
+        st.settings.ambient_volumes.insert("rain".into(), 5.0);
+        while st.tray.len() < 8 {
+            st.tray.push(crate::models::TrayItem {
+                id: format!("t{}", st.tray.len()),
+                tier_id: "iced_matcha".into(),
+                name: "Iced Matcha Cup".into(),
+                leaves_value: 15,
+                yuzu_value: 2,
+                is_burnt: false,
+                crafted_at_ms: 1000,
+                duration_sec: 600,
+            });
+        }
+
+        let json = serde_json::to_string(&st).unwrap();
+        let restored = validate_and_import_json(&json).unwrap();
+        assert_eq!(restored.active_skin, "cocoa");
+        assert!(restored.unlocked_skins.contains(&"cocoa".to_string()));
+        assert_eq!(restored.active_case, "natural_bamboo");
+        assert!(restored.unlocked_cases.contains(&"natural_bamboo".to_string()));
+        assert_eq!(restored.equipped_decor.get(&12).map(String::as_str), Some("slot12_oat"));
+        assert_eq!(restored.equipped_decor.get(&13).map(String::as_str), Some("slot13_oat"));
+        assert!(!restored.equipped_decor.contains_key(&1));
+        assert!(!restored.equipped_decor.contains_key(&99));
+        assert_eq!(restored.settings.default_focus_min, 120);
+        assert_eq!(restored.settings.default_break_min, 1);
+        assert_eq!(restored.settings.ambient_volumes.get("rain").copied(), Some(1.0));
+        assert!(restored.settings.ambient_volumes.contains_key("keyboard"));
+        assert!(restored.tray.len() <= 6);
+    }
+
+    #[test]
     fn test_case_and_companion_variants() {
         let mut st = new_default_state("2026-10-27");
         st.leaves = 1000;

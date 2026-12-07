@@ -26,9 +26,16 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
+import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
     private val channelName = "com.fathirramadhan.kapibrew/native"
+    private val bgExecutor = Executors.newSingleThreadExecutor()
+
+    override fun onDestroy() {
+        bgExecutor.shutdownNow()
+        super.onDestroy()
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -87,7 +94,16 @@ class MainActivity : FlutterActivity() {
                         result.success(true)
                     }
                     "getInstalledApps" -> {
-                        result.success(loadLaunchableApps())
+                        bgExecutor.execute {
+                            val apps = try {
+                                loadLaunchableApps()
+                            } catch (_: Exception) {
+                                emptyList()
+                            }
+                            runOnUiThread {
+                                result.success(apps)
+                            }
+                        }
                     }
                     "setKeepScreenOn" -> {
                         val enabled = call.argument<Boolean>("enabled") ?: false
@@ -107,12 +123,14 @@ class MainActivity : FlutterActivity() {
                     }
                     "startDeepFocus" -> {
                         val allowed = call.argument<List<String>>("allowedPackages") ?: emptyList()
+                        val endEpochMs = call.argument<Number>("endEpochMs")?.toLong() ?: 0L
                         if (hasUsageAccess() && Settings.canDrawOverlays(this)) {
                             val svc = Intent(this, DeepFocusService::class.java).apply {
                                 putStringArrayListExtra(
                                     DeepFocusService.EXTRA_ALLOWED,
                                     ArrayList(allowed)
                                 )
+                                putExtra(DeepFocusService.EXTRA_END_MS, endEpochMs)
                             }
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                                 startForegroundService(svc)
@@ -125,10 +143,7 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                     "stopDeepFocus" -> {
-                        val svc = Intent(this, DeepFocusService::class.java).apply {
-                            action = DeepFocusService.ACTION_STOP
-                        }
-                        startService(svc)
+                        stopService(Intent(this, DeepFocusService::class.java))
                         result.success(true)
                     }
                     "scheduleTimerNotification" -> {

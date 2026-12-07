@@ -1,11 +1,12 @@
 use crate::catalog::{
     default_case_styles, default_companion_skins, default_craft_tiers, default_decor_items,
-    new_default_state, MAX_TRAY_ITEMS, SCHEMA_VERSION,
+    default_settings, new_default_state, MAX_TRAY_ITEMS, SCHEMA_VERSION,
 };
 use crate::models::{
     AppSettings, AppState, CurrencyKind, FeedbackEntry, FocusSession, SessionOutcome, ShipResult,
     TimerMode, TrayItem,
 };
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 pub fn resolve_craft_tier(actual_sec: u32, completed: bool) -> crate::models::CraftTier {
     let tiers = default_craft_tiers();
@@ -229,8 +230,16 @@ pub fn update_settings(state: &mut AppState, mut settings: AppSettings) {
     settings.default_break_min = settings.default_break_min.clamp(1, 30);
     settings.reminder_hour = settings.reminder_hour.min(23);
     settings.reminder_minute = settings.reminder_minute.min(59);
+    let defaults = default_settings().ambient_volumes;
+    for (k, v) in defaults {
+        settings.ambient_volumes.entry(k).or_insert(v);
+    }
     for val in settings.ambient_volumes.values_mut() {
-        *val = val.clamp(0.0, 1.0);
+        *val = if val.is_finite() {
+            val.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
     }
     if settings.language != "id" {
         settings.language = "en".into();
@@ -262,21 +271,66 @@ pub fn validate_and_import_json(raw_json: &str) -> Result<AppState, String> {
     if parsed.schema_version == 0 || parsed.schema_version > SCHEMA_VERSION {
         return Err("Unsupported backup schema version".into());
     }
-    if parsed.companion_name.trim().is_empty() {
-        parsed.companion_name = "Kapi".into();
+
+    let clean_name: String = parsed.companion_name.trim().chars().take(20).collect();
+    parsed.companion_name = if clean_name.is_empty() {
+        "Kapi".into()
+    } else {
+        clean_name
+    };
+
+    let valid_skins: BTreeSet<String> = default_companion_skins().into_iter().map(|s| s.id).collect();
+    let mut unlocked_skins: BTreeSet<String> = parsed
+        .unlocked_skins
+        .into_iter()
+        .filter(|id| valid_skins.contains(id))
+        .collect();
+    unlocked_skins.insert("cocoa".into());
+    parsed.unlocked_skins = unlocked_skins.into_iter().collect();
+    if !parsed.unlocked_skins.contains(&parsed.active_skin) {
+        parsed.active_skin = "cocoa".into();
     }
-    if parsed.unlocked_skins.is_empty() {
-        parsed.unlocked_skins.push("cocoa".into());
+
+    let valid_cases: BTreeSet<String> = default_case_styles().into_iter().map(|c| c.id).collect();
+    let mut unlocked_cases: BTreeSet<String> = parsed
+        .unlocked_cases
+        .into_iter()
+        .filter(|id| valid_cases.contains(id))
+        .collect();
+    unlocked_cases.insert("natural_bamboo".into());
+    parsed.unlocked_cases = unlocked_cases.into_iter().collect();
+    if !parsed.unlocked_cases.contains(&parsed.active_case) {
+        parsed.active_case = "natural_bamboo".into();
     }
-    if parsed.unlocked_cases.is_empty() {
-        parsed.unlocked_cases.push("natural_bamboo".into());
+
+    let decor_slots: HashMap<String, u8> =
+        default_decor_items().into_iter().map(|d| (d.id, d.slot)).collect();
+    let mut unlocked_decor: BTreeSet<String> = parsed
+        .unlocked_decor
+        .into_iter()
+        .filter(|id| decor_slots.contains_key(id))
+        .collect();
+    unlocked_decor.insert("slot12_oat".into());
+    unlocked_decor.insert("slot13_oat".into());
+
+    let mut clean_equipped: BTreeMap<u8, String> = BTreeMap::new();
+    for (slot, item_id) in parsed.equipped_decor {
+        if decor_slots.get(&item_id).copied() == Some(slot) {
+            unlocked_decor.insert(item_id.clone());
+            clean_equipped.insert(slot, item_id);
+        }
     }
-    if !parsed.equipped_decor.contains_key(&12) {
-        parsed.equipped_decor.insert(12, "slot12_oat".into());
+    clean_equipped.entry(12).or_insert_with(|| "slot12_oat".into());
+    clean_equipped.entry(13).or_insert_with(|| "slot13_oat".into());
+    parsed.unlocked_decor = unlocked_decor.into_iter().collect();
+    parsed.equipped_decor = clean_equipped;
+
+    if parsed.tray.len() > MAX_TRAY_ITEMS {
+        parsed.tray.truncate(MAX_TRAY_ITEMS);
     }
-    if !parsed.equipped_decor.contains_key(&13) {
-        parsed.equipped_decor.insert(13, "slot13_oat".into());
-    }
+
+    let imported_settings = parsed.settings.clone();
+    update_settings(&mut parsed, imported_settings);
     Ok(parsed)
 }
 

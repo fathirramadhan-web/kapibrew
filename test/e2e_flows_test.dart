@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -14,6 +15,10 @@ import 'package:kapibrew/screens/focus_active_screen.dart';
 import 'package:kapibrew/screens/home_screen.dart';
 
 class _SilentAudio extends KapibrewAudioEngine {
+  bool? lastBgmEnabled;
+  bool? lastAllowBackground;
+  int syncBgmCount = 0;
+
   @override
   Future<void> init() async {}
 
@@ -22,7 +27,11 @@ class _SilentAudio extends KapibrewAudioEngine {
     required bool enabled,
     required bool appForeground,
     required bool allowBackground,
-  }) async {}
+  }) async {
+    syncBgmCount++;
+    lastBgmEnabled = enabled;
+    lastAllowBackground = allowBackground;
+  }
 
   @override
   Future<void> syncAmbients({
@@ -39,6 +48,10 @@ class _SilentAudio extends KapibrewAudioEngine {
 
 class _StubNative extends NativeBridge {
   final List<String> cancelledKinds = [];
+  bool keepScreenOn = false;
+  int scheduledReminderCount = 0;
+  int cancelledReminderCount = 0;
+  int? lastReminderHour;
 
   @override
   Future<PermissionStatus> getPermissionsStatus() async =>
@@ -50,7 +63,9 @@ class _StubNative extends NativeBridge {
       );
 
   @override
-  Future<void> setKeepScreenOn(bool enabled) async {}
+  Future<void> setKeepScreenOn(bool enabled) async {
+    keepScreenOn = enabled;
+  }
 
   @override
   Future<void> triggerHaptic({bool heavy = false}) async {}
@@ -77,10 +92,15 @@ class _StubNative extends NativeBridge {
     required int minute,
     required String title,
     required String body,
-  }) async {}
+  }) async {
+    scheduledReminderCount++;
+    lastReminderHour = hour;
+  }
 
   @override
-  Future<void> cancelDailyReminder() async {}
+  Future<void> cancelDailyReminder() async {
+    cancelledReminderCount++;
+  }
 }
 
 void main() {
@@ -389,6 +409,52 @@ void main() {
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
+    } finally {
+      ctrl.dispose();
+      tmp.deleteSync(recursive: true);
+    }
+  });
+
+  test('Backup restore sanitizes corrupted fields via Rust FFI and syncs BGM, screen-on, reminders, and preview state', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final tmp = Directory.systemTemp.createTempSync('kapibrew_backup_e2e_');
+    final native = _StubNative();
+    final audio = _SilentAudio();
+    final ctrl = AppController(nativeBridge: native, audioEngine: audio);
+    try {
+      await ctrl.initialize(overrideDir: tmp.path);
+      ctrl.completeOnboarding('BackupTest');
+      ctrl.startDecorPreview(caseId: 'sakura_blush');
+      expect(ctrl.isInPreview, isTrue);
+
+      final exported = jsonDecode(ctrl.rust.exportBackup()) as Map<String, dynamic>;
+      exported['active_skin'] = 'bogus_skin';
+      final settings = Map<String, dynamic>.from(exported['settings'] as Map);
+      settings['music_enabled'] = false;
+      settings['play_music_in_background'] = true;
+      settings['screen_always_on'] = true;
+      settings['reminder_enabled'] = true;
+      settings['reminder_hour'] = 21;
+      settings['reminder_minute'] = 45;
+      exported['settings'] = settings;
+
+      final ok = await ctrl.importBackupFromJson(jsonEncode(exported));
+      expect(ok, isTrue);
+      expect(ctrl.isInPreview, isFalse);
+      expect(ctrl.state.activeSkin, 'cocoa');
+      expect(audio.lastBgmEnabled, isFalse);
+      expect(audio.lastAllowBackground, isTrue);
+      expect(native.keepScreenOn, isTrue);
+      expect(native.scheduledReminderCount, 1);
+      expect(native.lastReminderHour, 21);
+
+      settings['music_enabled'] = true;
+      settings['reminder_enabled'] = false;
+      exported['settings'] = settings;
+      final ok2 = await ctrl.importBackupFromJson(jsonEncode(exported));
+      expect(ok2, isTrue);
+      expect(audio.lastBgmEnabled, isTrue);
+      expect(native.cancelledReminderCount, 1);
     } finally {
       ctrl.dispose();
       tmp.deleteSync(recursive: true);
