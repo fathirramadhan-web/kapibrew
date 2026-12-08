@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kapibrew/core/app_controller.dart';
 import 'package:kapibrew/core/models.dart';
 import 'package:kapibrew/core/native_bridge.dart';
+import 'package:kapibrew/core/theme.dart';
 import 'package:kapibrew/main.dart';
 import 'package:kapibrew/modals/bakery_box_modal.dart';
 import 'package:kapibrew/modals/decor_modal.dart';
@@ -250,11 +251,15 @@ void main() {
       await gesture.up();
       await tester.pump();
 
-      // Open Ambient Mixer dialog and complete focus -> stale dialog must close automatically!
+      // Open Ambient Mixer dialog and verify Done button fits cleanly without clipping, then complete focus.
       await tester.tap(find.text('Ambient'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Mix cozy sounds freely while focusing'), findsOneWidget);
+      final doneRect = tester.getRect(find.widgetWithText(KapiPillowButton, 'Done'));
+      final dialogRect = tester.getRect(find.byType(Dialog));
+      expect(doneRect.bottom, lessThanOrEqualTo(dialogRect.bottom));
+      expect(tester.takeException(), isNull);
 
       // Advance clock past 5 minutes and tick -> focus finishes while dialog was open.
       fakeNow = fakeNow.add(const Duration(minutes: 5, seconds: 1));

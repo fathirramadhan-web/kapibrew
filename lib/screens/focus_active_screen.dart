@@ -194,40 +194,44 @@ class _FocusActiveScreenState extends State<FocusActiveScreen> {
                 borderRadius: BorderRadius.circular(28),
                 border: Border.all(color: KapiColors.inkEspresso, width: 2.4),
               ),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      l10n.t('ambient'),
-                      style: const TextStyle(
-                        color: KapiColors.inkEspresso,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Mix cozy sounds freely while focusing',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: KapiColors.inkCocoa,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: KapibrewAudioEngine.ambientKeys.length,
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        mainAxisSpacing: 10,
-                        crossAxisSpacing: 10,
-                        childAspectRatio: 0.94,
-                      ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            l10n.t('ambient'),
+                            style: const TextStyle(
+                              color: KapiColors.inkEspresso,
+                              fontSize: 22,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Mix cozy sounds freely while focusing',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: KapiColors.inkCocoa,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          GridView.builder(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            itemCount: KapibrewAudioEngine.ambientKeys.length,
+                            gridDelegate:
+                                const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 2,
+                              mainAxisSpacing: 10,
+                              crossAxisSpacing: 10,
+                              childAspectRatio: 1.04,
+                            ),
                       itemBuilder: (_, idx) {
                         final key = KapibrewAudioEngine.ambientKeys[idx];
                         final vol = (vols[key] ?? 0.0).clamp(0.0, 1.0);
@@ -338,21 +342,24 @@ class _FocusActiveScreenState extends State<FocusActiveScreen> {
                           ),
                         );
                       },
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 16),
-                    KapiPillowButton(
-                      width: 150,
-                      height: 48,
-                      color: KapiColors.yuzuGold,
-                      shadowColor: KapiColors.yuzuDeep,
-                      label: l10n.t('done'),
-                      onTap: () {
-                        ctrl.playTapFeedback();
-                        Navigator.pop(ctx);
-                      },
-                    ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 14),
+                  KapiPillowButton(
+                    width: 150,
+                    height: 48,
+                    color: KapiColors.yuzuGold,
+                    shadowColor: KapiColors.yuzuDeep,
+                    label: l10n.t('done'),
+                    onTap: () {
+                      ctrl.playTapFeedback();
+                      Navigator.pop(ctx);
+                    },
+                  ),
+                ],
               ),
             ),
           );
